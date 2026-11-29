@@ -16,11 +16,9 @@ from app.shared.rich_text import sanitize_html
 from pydantic import BaseModel, Field, field_validator
 
 TEXT_HTML_HELP: Final = (
-    "Sanitized HTML, headings from h3, img https or "
-    '/files/. Math: <span class="math-inline">x^2</span>, '
-    '<span class="math-display">..</span>. Embeds: <iframe '
-    'src="https://..." title=".."></iframe> (approved sites frame, others '
-    "show as a link)."
+    "HTML: headings from h3; img https or /files/; math in "
+    '<span class="math-inline"> or "math-display"; <iframe src="https://..."> '
+    "embeds (unapproved sites become links)."
 )
 
 
@@ -61,7 +59,7 @@ class FlashcardInput(BaseModel):
 
 CardList = Annotated[
     list[FlashcardInput],
-    Field(min_length=1, max_length=200, description="Cards to add (at most 200)."),
+    Field(min_length=1, max_length=200, description="Cards to add."),
 ]
 
 
@@ -77,10 +75,7 @@ class OptionInput(BaseModel):
     correct: bool = Field(default=False, description="True for a correct option.")
     pinned: bool = Field(
         default=False,
-        description=(
-            "Keep this option in place when options are shuffled, "
-            'e.g. "None of the above".'
-        ),
+        description='Stays in place on shuffle, e.g. "None of the above".',
     )
 
 
@@ -108,7 +103,7 @@ class VariableInput(BaseModel):
 
 
 class QuestionInput(BaseModel):
-    """A test question. Fill the fields that belong to its type."""
+    """A test question; fill the fields of its type."""
 
     type: Literal[
         "single",
@@ -126,10 +121,10 @@ class QuestionInput(BaseModel):
     ] = Field(
         description=(
             "single: one correct option; multiple: several; text; number; "
-            "sorting: `items` in the right order; matching: `pairs`; "
-            "table: `rows`, `columns`, `correct_cells`; blanks: `blanks`; "
-            "random_number: `variables` and `formula`; formula: `expression`; "
-            "code: optional `expected_outputs`; free: graded by a teacher."
+            "sorting: `items` in order; matching: `pairs`; "
+            "table: `rows`, `columns`, `correct_cells`; blanks; "
+            "random_number: `variables`, `formula`; formula: `expression`; "
+            "code: optional `expected_outputs`; free: teacher-graded."
         )
     )
     prompt: str = Field(min_length=1, max_length=2000, description="Question text.")
@@ -139,7 +134,7 @@ class QuestionInput(BaseModel):
     passage: str = Field(
         default="",
         max_length=50_000,
-        description="Exam questions: a reading passage as HTML (sanitized).",
+        description="Exam reading passage, HTML.",
     )
     explanation: str | None = Field(
         default=None,
@@ -230,7 +225,7 @@ class QuestionInput(BaseModel):
 
 
 class QuizSettingsInput(BaseModel):
-    """Settings of a test block; omitted fields get the defaults shown."""
+    """Test block settings."""
 
     max_attempts: int | None = Field(
         default=None, ge=1, le=100, description="Attempts per student; null: unlimited."

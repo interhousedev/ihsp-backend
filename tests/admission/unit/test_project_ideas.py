@@ -359,13 +359,13 @@ def test_suggest_students_filters_and_orders_deterministically() -> None:
     viewer = new_id()
     me = _student("Me", "robot club")
     me = type(me)(viewer, me.full_name, me.group_name, me.interests, me.certificates)
-    best = _student("Zed", "robot arm design", "Robot olympiad")
+    best = _student("Zed", "robot gripper design", "Robot olympiad")
     tied_b = _student("Bob", "robot")
     tied_a = _student("Ann", "robot")
     none = _student("Nope", "football")
     many = [_student(f"S{i}", "robot") for i in range(10)]
     got = suggest_students(
-        "Robot arm",
+        "Robot gripper",
         "A robot that moves.",
         [me, none, tied_b, best, tied_a, *many],
         viewer,
@@ -374,7 +374,7 @@ def test_suggest_students_filters_and_orders_deterministically() -> None:
     assert [s.full_name for s in got][:3] == ["Zed", "Ann", "Bob"]
     assert len(got) == SUGGESTED_MAX
     assert viewer not in {s.user_id for s in got}
-    assert got[0].reason == "arm,robot"
+    assert got[0].reason == "gripper,robot"
 
 
 async def test_overview_attaches_students_in_the_request_locale() -> None:

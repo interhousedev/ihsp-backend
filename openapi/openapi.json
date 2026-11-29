@@ -30969,7 +30969,7 @@
         "description": "A flash cards block.",
         "properties": {
           "cards": {
-            "description": "Cards to add (at most 200).",
+            "description": "Cards to add.",
             "items": {
               "$ref": "#/components/schemas/FlashcardInput"
             },
@@ -54568,7 +54568,7 @@
           },
           "pinned": {
             "default": false,
-            "description": "Keep this option in place when options are shuffled, e.g. \"None of the above\".",
+            "description": "Stays in place on shuffle, e.g. \"None of the above\".",
             "title": "Pinned",
             "type": "boolean"
           },
@@ -63906,7 +63906,7 @@
         "type": "object"
       },
       "QuestionInput": {
-        "description": "A test question. Fill the fields that belong to its type.",
+        "description": "A test question; fill the fields of its type.",
         "properties": {
           "accepted_answers": {
             "anyOf": [
@@ -64129,7 +64129,7 @@
           },
           "passage": {
             "default": "",
-            "description": "Exam questions: a reading passage as HTML (sanitized).",
+            "description": "Exam reading passage, HTML.",
             "maxLength": 50000,
             "title": "Passage",
             "type": "string"
@@ -64188,7 +64188,7 @@
             "type": "number"
           },
           "type": {
-            "description": "single: one correct option; multiple: several; text; number; sorting: `items` in the right order; matching: `pairs`; table: `rows`, `columns`, `correct_cells`; blanks: `blanks`; random_number: `variables` and `formula`; formula: `expression`; code: optional `expected_outputs`; free: graded by a teacher.",
+            "description": "single: one correct option; multiple: several; text; number; sorting: `items` in order; matching: `pairs`; table: `rows`, `columns`, `correct_cells`; blanks; random_number: `variables`, `formula`; formula: `expression`; code: optional `expected_outputs`; free: teacher-graded.",
             "enum": [
               "single",
               "multiple",
@@ -64557,7 +64557,7 @@
         "type": "object"
       },
       "QuizSettingsInput": {
-        "description": "Settings of a test block; omitted fields get the defaults shown.",
+        "description": "Test block settings.",
         "properties": {
           "cooldown_sec": {
             "anyOf": [
@@ -84539,7 +84539,7 @@
         "description": "An HTML text block.",
         "properties": {
           "html": {
-            "description": "Sanitized HTML, headings from h3, img https or /files/. Math: <span class=\"math-inline\">x^2</span>, <span class=\"math-display\">..</span>. Embeds: <iframe src=\"https://...\" title=\"..\"></iframe> (approved sites frame, others show as a link).",
+            "description": "HTML: headings from h3; img https or /files/; math in <span class=\"math-inline\"> or \"math-display\"; <iframe src=\"https://...\"> embeds (unapproved sites become links).",
             "maxLength": 30000,
             "minLength": 1,
             "title": "Html",
