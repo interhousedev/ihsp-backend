@@ -9,14 +9,26 @@ from app.shared.contracts.auth import (
     AUDIENCE_MCP_ADMIN,
     AUDIENCE_MCP_ADMISSION,
     AUDIENCE_MCP_APP,
+    AUDIENCE_MCP_LIBRARIAN,
+    AUDIENCE_MCP_LIBRARY,
     AUDIENCE_MCP_LMS,
     AUDIENCE_MCP_STUDENT,
     AUDIENCE_MCP_TEACHER,
 )
-from app.shared.mcp_scopes import ADMISSION_ROLES, SCOPE_NAMES_BY_SERVER
+from app.shared.mcp_scopes import (
+    ADMISSION_ROLES,
+    LIBRARIAN_ROLES,
+    LIBRARY_ROLES,
+    SCOPE_NAMES_BY_SERVER,
+)
 
-ServerName = Literal["student", "lms", "admin", "teacher", "app", "admission"]
-SourceServerName = Literal["student", "lms", "teacher", "admission"]
+ServerName = Literal[
+    "student", "lms", "admin", "teacher", "app", "admission", "library", "librarian"
+]
+# Servers with their own role table; only `APP_SOURCES` are also served by "app".
+SourceServerName = Literal[
+    "student", "lms", "teacher", "admission", "library", "librarian"
+]
 
 SERVERS: Final[tuple[ServerName, ...]] = (
     "student",
@@ -25,6 +37,8 @@ SERVERS: Final[tuple[ServerName, ...]] = (
     "teacher",
     "app",
     "admission",
+    "library",
+    "librarian",
 )
 
 # The universal server "app" serves the tools of these servers under prefixed names.
@@ -77,6 +91,8 @@ AUDIENCE_BY_SERVER: Final[Mapping[ServerName, str]] = {
     "teacher": AUDIENCE_MCP_TEACHER,
     "app": AUDIENCE_MCP_APP,
     "admission": AUDIENCE_MCP_ADMISSION,
+    "library": AUDIENCE_MCP_LIBRARY,
+    "librarian": AUDIENCE_MCP_LIBRARIAN,
 }
 
 # Same table as identity's ALLOWED_SERVER_ROLES; checked again on every call so that a
@@ -90,6 +106,9 @@ _SOURCE_ROLES: Final[Mapping[SourceServerName, frozenset[Role]]] = {
     "teacher": frozenset({Role.TEACHER}),
     # Applicants and admission staff; each tool narrows it with its own `roles`.
     "admission": ADMISSION_ROLES,
+    # Every signed-in person reads; librarians and administrators manage.
+    "library": LIBRARY_ROLES,
+    "librarian": LIBRARIAN_ROLES,
 }
 # "app": the union of its sources; each tool is re-checked against its own source.
 ALLOWED_ROLES_BY_SERVER: Final[Mapping[ServerName, frozenset[Role]]] = {
@@ -97,8 +116,10 @@ ALLOWED_ROLES_BY_SERVER: Final[Mapping[ServerName, frozenset[Role]]] = {
     "lms": _SOURCE_ROLES["lms"],
     "teacher": _SOURCE_ROLES["teacher"],
     "admission": _SOURCE_ROLES["admission"],
+    "library": _SOURCE_ROLES["library"],
+    "librarian": _SOURCE_ROLES["librarian"],
     "admin": frozenset({Role.ADMIN}),
-    "app": frozenset().union(*_SOURCE_ROLES.values()),
+    "app": frozenset().union(*(_SOURCE_ROLES[source] for source in APP_SOURCES)),
 }
 
 # The Administration server is read-only: only these names reach AdminToolBackend.

@@ -1463,7 +1463,9 @@
               "admin",
               "teacher",
               "app",
-              "admission"
+              "admission",
+              "library",
+              "librarian"
             ],
             "title": "Server",
             "type": "string"
@@ -16321,7 +16323,9 @@
               "admin",
               "teacher",
               "app",
-              "admission"
+              "admission",
+              "library",
+              "librarian"
             ],
             "title": "Server",
             "type": "string"
@@ -16496,7 +16500,9 @@
                   "admin",
                   "teacher",
                   "app",
-                  "admission"
+                  "admission",
+                  "library",
+                  "librarian"
                 ],
                 "type": "string"
               },
@@ -19147,7 +19153,9 @@
               "admin",
               "teacher",
               "app",
-              "admission"
+              "admission",
+              "library",
+              "librarian"
             ],
             "title": "Server",
             "type": "string"
@@ -19323,7 +19331,9 @@
               "admin",
               "teacher",
               "app",
-              "admission"
+              "admission",
+              "library",
+              "librarian"
             ],
             "title": "Server",
             "type": "string"
@@ -46359,7 +46369,9 @@
               "admin",
               "teacher",
               "app",
-              "admission"
+              "admission",
+              "library",
+              "librarian"
             ],
             "title": "Server",
             "type": "string"
@@ -46463,7 +46475,9 @@
                   "admin",
                   "teacher",
                   "app",
-                  "admission"
+                  "admission",
+                  "library",
+                  "librarian"
                 ],
                 "type": "string"
               },
@@ -46608,7 +46622,9 @@
               "admin",
               "teacher",
               "app",
-              "admission"
+              "admission",
+              "library",
+              "librarian"
             ],
             "title": "Server",
             "type": "string"
@@ -68167,7 +68183,9 @@
               "admin",
               "teacher",
               "app",
-              "admission"
+              "admission",
+              "library",
+              "librarian"
             ],
             "title": "Server",
             "type": "string"
@@ -69758,7 +69776,9 @@
               "admin",
               "teacher",
               "app",
-              "admission"
+              "admission",
+              "library",
+              "librarian"
             ],
             "title": "Server",
             "type": "string"
@@ -109697,7 +109717,9 @@
                     "admin",
                     "teacher",
                     "app",
-                    "admission"
+                    "admission",
+                    "library",
+                    "librarian"
                   ],
                   "type": "string"
                 },
@@ -140673,7 +140695,9 @@
                 "admin",
                 "teacher",
                 "app",
-                "admission"
+                "admission",
+                "library",
+                "librarian"
               ],
               "title": "Server",
               "type": "string"
@@ -140738,7 +140762,9 @@
                 "admin",
                 "teacher",
                 "app",
-                "admission"
+                "admission",
+                "library",
+                "librarian"
               ],
               "title": "Server",
               "type": "string"

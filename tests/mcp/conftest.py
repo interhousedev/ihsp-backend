@@ -131,6 +131,7 @@ class World:
     )
     teacher_tools: FakeTeacherTools = field(default_factory=FakeTeacherTools)
     maintenance: Any = None
+    library: Any = None  # LibraryServices fake for /mcp/library and /mcp/librarian
 
     def deps(self, *, with_course_port: bool = False) -> McpDeps:
         """Collect the fakes into the dependencies of the servers."""
@@ -162,6 +163,7 @@ class World:
             files_courses_tools=cast(McpFilesCoursesTools, self.files_courses_tools),
             teacher_tools=cast(McpTeacherTools, self.teacher_tools),
             maintenance=self.maintenance,
+            library=self.library,
         )
 
     def connector_token(
@@ -179,6 +181,8 @@ class World:
             "teacher": (Role.TEACHER,),
             "app": (Role.STUDENT,),
             "admission": (Role.STUDENT,),
+            "library": (Role.STUDENT,),
+            "librarian": (Role.LIBRARIAN,),
         }[server]
         actor = Actor(
             user_id=user_id or new_id(),

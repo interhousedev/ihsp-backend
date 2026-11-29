@@ -94,6 +94,8 @@ class McpDeps:
     learning_tools: McpLearningRecordTools | None = None
     # ActivitiesServices (clubs, events, media); None: the process has no clubs.
     activities: Any | None = None
+    # LibraryServices, for /mcp/library and /mcp/librarian; None: not built here.
+    library: Any | None = None
 
     def t(self, key: str, **params: Any) -> str:  # noqa: ANN401 - i18n params
         """Translate a message key into the language of tool errors."""
@@ -170,6 +172,7 @@ def deps_from_container(
             getattr(container, "identity", None), "personal_token_verifier", None
         ),
         learning_tools=getattr(container, "mcp_learning_tools", None),
+        library=getattr(container, "library", None),
         activities=getattr(container, "activities", None),
     )
 

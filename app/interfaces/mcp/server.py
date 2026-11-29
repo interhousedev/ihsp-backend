@@ -1,4 +1,4 @@
-"""Entry points of the MCP interface: the five servers and their root routes.
+"""Entry points of the MCP interface: the servers and their root routes.
 
 I1 mounts every `(path, app)` pair on the API app, enters every lifespan context in
 the app's lifespan (the SDK session managers must run there; a mounted sub-app's own
@@ -15,6 +15,8 @@ from app.interfaces.mcp.admission.server import build_admission_server
 from app.interfaces.mcp.constants import MOUNT_PREFIX, SCOPES_BY_SERVER, SERVERS
 from app.interfaces.mcp.deps import McpDeps, deps_from_container
 from app.interfaces.mcp.endpoints import resource_url
+from app.interfaces.mcp.librarian.server import build_librarian_server
+from app.interfaces.mcp.library.server import build_library_server
 from app.interfaces.mcp.lms.server import build_lms_server
 from app.interfaces.mcp.ports import ConnectorCoursesPort, McpAuditPort
 from app.interfaces.mcp.student.server import build_student_server
@@ -57,6 +59,8 @@ _BUILDERS: dict[str, Callable[[McpDeps], FastMCP]] = {
     "teacher": build_teacher_server,
     "app": build_app_server,
     "admission": build_admission_server,
+    "library": build_library_server,
+    "librarian": build_librarian_server,
 }
 
 
