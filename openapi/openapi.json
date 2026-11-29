@@ -90282,6 +90282,29 @@
         "title": "WebSearchSuggestion",
         "type": "object"
       },
+      "WelcomeTourOut": {
+        "description": "Whether the caller finished the ecosystem welcome tour.",
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the tour was finished or skipped; null while it is not.",
+            "title": "Completed At"
+          }
+        },
+        "required": [
+          "completed_at"
+        ],
+        "title": "WelcomeTourOut",
+        "type": "object"
+      },
       "WhenDenied": {
         "description": "What the people outside the audience see.",
         "enum": [
@@ -168747,6 +168770,50 @@
         "summary": "Post Token Hook",
         "tags": [
           "oauth"
+        ]
+      }
+    },
+    "/v1/onboarding/welcome": {
+      "get": {
+        "description": "When the caller finished the welcome tour (null: show it).",
+        "operationId": "get_welcome_v1_onboarding_welcome_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WelcomeTourOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Welcome",
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/v1/onboarding/welcome/complete": {
+      "post": {
+        "description": "Mark the welcome tour finished or skipped; it is not shown again.",
+        "operationId": "complete_welcome_v1_onboarding_welcome_complete_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WelcomeTourOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Complete Welcome",
+        "tags": [
+          "onboarding"
         ]
       }
     },

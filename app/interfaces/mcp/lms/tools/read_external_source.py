@@ -1,6 +1,7 @@
 """LMS Course tool `read_external_source`: a public GitHub or Google Drive link."""
 
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 from app.interfaces.mcp.not_wired import NotWired
 from app.interfaces.mcp.toolkit import ToolKit
@@ -95,5 +96,6 @@ def register(kit: ToolKit) -> None:
 
 def _is_file_link(url: str) -> bool:
     """A GitHub ``/blob/`` or raw link names one file."""
-    lowered = url.lower()
-    return "/blob/" in lowered or "raw.githubusercontent.com" in lowered
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    return "/blob/" in parts.path.lower() or host == "raw.githubusercontent.com"

@@ -349,6 +349,8 @@ def _rewrite(change: Callable[[dict[str, Any]], bool]) -> None:
         last = None
         while True:
             rows = conn.execute(
+                # Identifiers come from the constant _TARGETS; values are bound.
+                # nosemgrep: avoid-sqlalchemy-text
                 sa.text(
                     f"SELECT id, {column} FROM lms.{table} "
                     "WHERE (CAST(:last AS uuid) IS NULL OR id > CAST(:last AS uuid)) "
@@ -363,6 +365,8 @@ def _rewrite(change: Callable[[dict[str, Any]], bool]) -> None:
                 if _convert(content, change):
                     new_hash = _hash(content)
                     conn.execute(
+                        # Identifiers from the constant _TARGETS; values are bound.
+                        # nosemgrep: avoid-sqlalchemy-text
                         sa.text(
                             f"UPDATE lms.{table} SET {column} = "
                             "CAST(:value AS jsonb) WHERE id = :id"
@@ -372,6 +376,8 @@ def _rewrite(change: Callable[[dict[str, Any]], bool]) -> None:
                     # Hashes are compared (draft vs live, revision vs draft) to show
                     # "unpublished changes": move every copy of the old hash along.
                     conn.execute(
+                        # Identifiers from the constant _TARGETS; values are bound.
+                        # nosemgrep: avoid-sqlalchemy-text
                         sa.text(
                             f"UPDATE lms.{table} SET {hash_column} = :new "
                             f"WHERE id = :id AND {hash_column} = :old"

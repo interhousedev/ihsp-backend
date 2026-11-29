@@ -177,9 +177,11 @@ _QUESTION_BAR: Final = (
 <div class="qbar"><span class="num">{{ question.index }}</span>
 <button type="button" class="mark" data-mark aria-pressed="false">"""
     + _ICON_MARK
-    + """<span class="long">{{ t.mark }}</span><span class="short">{{ t.mark_short }}</span>
+    + """<span class="long">{{ t.mark }}</span>"""
+    + """<span class="short">{{ t.mark_short }}</span>
 </button>
-<span class="qmeta" title="{{ section.title }}{% if module.title %} · {{ module.title }}{% endif %}">
+<span class="qmeta" title="{{ section.title }}"""
+    + """{% if module.title %} · {{ module.title }}{% endif %}">
 {{ section.title }}{% if module.title %} · {{ module.title }}{% endif %}
 </span>
 <button type="button" class="report" data-report aria-label="{{ t.report }}"
