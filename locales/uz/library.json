@@ -10,6 +10,8 @@
   "library-rights-incomplete": "Kitobni nashr etib bo'lmaydi: huquqlar asosi to'ldirilmagan.",
   "library-visibility-conflict": "Bu ko'rinish huquq sinfi uchun ruxsat etilmaydi.",
   "library-text-unavailable": "Materialda hali ajratilgan matn yo'q (skan yoki hali qayta ishlanmoqda).",
+  "library-page-render-unsupported": "Bu faylda tasvir sifatida ko'rsatiladigan sahifalar yo'q (faqat PDF fayllarni tasvir sifatida olish mumkin).",
+  "library-page-out-of-range": "Faylda bunday sahifa yo'q.",
   "library-list-too-long": "O'qish ro'yxatida {max} tadan ortiq yozuv bo'lmaydi.",
   "library-own-item": "O'z yuklamangizni tasdiqlab bo'lmaydi. Buni boshqa kutubxonachi qilishi kerak.",
   "library-not-editable": "Material hozirgi holatida o'zgartirilmaydi.",
