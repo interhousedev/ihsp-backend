@@ -2,9 +2,11 @@
 
 from typing import Any
 
+from app.modules.lms.domain.embed_providers import normalize_embed
 from app.modules.lms.domain.step_content import (
     AiReviewBlock,
     CodeBlock,
+    CodeTest,
     ExamBlock,
     FlashcardsBlock,
     H5PBlock,
@@ -96,13 +98,17 @@ def _render_block(
                     "url": item.url,
                     "multiple": item.multiple,
                     "points": item.points,
+                    "required": item.required,
+                    "pause": item.pause,
                     "options": [{"id": o.id, "text": o.text} for o in item.options],
                 }
                 for item in sorted(block.interactions, key=lambda i: i.at_sec)
             ],
+            "captions": [track.model_dump() for track in block.captions],
+            "transcripts": [item.model_dump() for item in block.transcripts],
         }
     if isinstance(block, TextBlock):
-        return {"id": block.id, "type": "text", "markdown": block.markdown}
+        return {"id": block.id, "type": "text", "html": block.html}
     if isinstance(block, VideoBlock):
         return {
             "id": block.id,
@@ -142,34 +148,77 @@ def _render_widget(block: ExamBlock | CodeBlock | HtmlBlock) -> dict[str, Any]:
     if isinstance(block, ExamBlock):
         return _render_exam(block)
     if isinstance(block, CodeBlock):
-        return {
-            "id": block.id,
-            "type": "code",
-            "language": block.language,
-            "instructions": block.instructions,
-            "starter": block.starter,
-            "tests": [
-                {
-                    "id": test.id,
-                    "name": test.name,
-                    "hidden": test.hidden,
-                    "code": "" if test.hidden else test.code,
-                }
-                for test in block.tests
-            ],
-            "time_limit_ms": block.time_limit_ms,
-            "graded": block.graded,
-        }
+        return _render_code(block)
+    embed = (
+        normalize_embed(block.embed_url, allow_custom=True)
+        if block.source == "embed"
+        else None
+    )
     return {
         "id": block.id,
         "type": "html",
         "title": block.title,
+        "source": block.source,
         "package_id": block.package_id,
         "entry": block.entry,
+        "embed_url": embed.embed_url if embed else "",
+        "open_url": embed.open_url if embed else "",
+        "frame_origin": embed.frame_origin if embed else "",
+        "allowed_sources": list(block.allowed_sources),
         "height_px": block.height_px,
         "allow_fullscreen": block.allow_fullscreen,
         "graded": block.graded,
     }
+
+
+def _render_code(block: CodeBlock) -> dict[str, Any]:
+    """Render a code block without the solution or hidden test bodies.
+
+    Browser grading keeps hidden tests as names (the browser runs them from
+    ``GET .../hidden-tests``); isolated grading leaves them out entirely, as the
+    server runs them.
+    """
+    isolated = block.grading == "isolated"
+    return {
+        "id": block.id,
+        "type": "code",
+        "runtime": block.runtime,
+        "instructions": block.instructions,
+        "starter": block.starter,
+        "stdin_sample": block.stdin_sample,
+        "tests": _render_tests(block.tests, isolated),
+        "time_limit_ms": block.time_limit_ms,
+        "memory_mb": block.memory_mb,
+        "grading": block.grading,
+        "graded": block.graded,
+        "validate_format": block.validate_format,
+        "json_schema": block.json_schema,
+        "web_files": block.web_files.model_dump() if block.web_files else None,
+        "languages": list(block.languages),
+        "variants": {
+            name: {
+                "starter_code": block.starter_for(name),
+                "tests": _render_tests(block.tests_for(name), isolated),
+            }
+            for name in block.languages
+        },
+    }
+
+
+def _render_tests(tests: list[CodeTest], isolated: bool) -> list[dict[str, Any]]:
+    """Render tests without hidden bodies; isolated grading drops hidden ones."""
+    return [
+        {
+            "id": test.id,
+            "name": test.name,
+            "hidden": test.hidden,
+            "code": "" if test.hidden else test.code,
+            "stdin": "" if test.hidden else test.stdin,
+            "expected_stdout": "" if test.hidden else test.expected_stdout,
+        }
+        for test in tests
+        if not (isolated and test.hidden)
+    ]
 
 
 def _render_exam(block: ExamBlock) -> dict[str, Any]:
@@ -200,6 +249,13 @@ def _render_exam(block: ExamBlock) -> dict[str, Any]:
             for section in block.sections
         ],
         "scaling": block.scaling.model_dump() if block.scaling else None,
+        "break_sec": block.break_sec,
+        "allow_back": block.allow_back,
+        "shuffle_questions": block.shuffle_questions,
+        "shuffle_options": block.shuffle_options,
+        "results": block.results,
+        "max_attempts": block.max_attempts,
+        "template_params": dict(block.template_params),
     }
 
 
@@ -247,6 +303,8 @@ def _render_question(
         "prompt": fill_prompt(question.prompt, params),
         "points": question.points,
     }
+    if question.passage:
+        item["passage"] = question.passage
     if question.pairs is not None:
         by_pair = {pair.id: pair for pair in question.pairs}
         order = [pid for pid in option_order.get(question.id, []) if pid in by_pair]

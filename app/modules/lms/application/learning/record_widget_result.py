@@ -3,10 +3,10 @@
 Code runs and HTML widgets execute only in the learner's browser (a sandboxed
 frame), so the score is self-reported: it is bounded to 0..100, the block must be
 a graded widget of the live step, and only the enrolled student's own state is
-written. The best score is kept and a pass is sticky, like H5P. The result is
-stored as not verified: the pass completes the block, but it earns no points,
-so it never adds to a certificate score, a badge score rule or XP beyond the
-completion of the step.
+written. The best score is kept and a pass is sticky, like H5P. A browser
+report is stored as not verified: the pass completes the block, but it earns
+no points. An isolated code block is graded only on the server
+(``verified=True``, used by ``GradeCode``); the browser may not report for it.
 """
 
 from uuid import UUID
@@ -55,8 +55,13 @@ class RecordWidgetResult:
         block_id: str,
         score_pct: float,
         passed: bool,
+        verified: bool = False,
     ) -> LearningBlockResultView:
-        """Merge the reported result into the student's step state."""
+        """Merge the result into the student's step state.
+
+        ``verified`` is True only for a server-graded (isolated) result; a
+        browser report for an isolated block is refused.
+        """
         now = self.clock.now()
         async with self.uow_factory() as uow:
             context = await require_enrolled(uow, actor, step_id, self.gate)
@@ -70,6 +75,10 @@ class RecordWidgetResult:
                     if isinstance(b, CodeBlock | HtmlBlock)
                     and b.id == block_id
                     and b.graded
+                    and (
+                        verified
+                        == (isinstance(b, CodeBlock) and b.grading == "isolated")
+                    )
                 ),
                 None,
             )
@@ -77,7 +86,7 @@ class RecordWidgetResult:
                 raise BlockNotFoundError(params={"block_id": block_id})
             state = await uow.states.get(actor.user_id, step_id)
             previous = stored_result(state.cards if state else {}, block_id)
-            record = merge_widget(previous, score_pct, passed)
+            record = merge_widget(previous, score_pct, passed, verified)
             await uow.states.save_card(
                 actor.user_id, step_id, result_key(block_id), record, now=now
             )
@@ -87,5 +96,5 @@ class RecordWidgetResult:
             score=float(record["score"]),
             max_score=float(record["max_score"]),
             completed=bool(record["passed"]),
-            verified=False,
+            verified=verified,
         )

@@ -43,6 +43,8 @@ class CourseSettingsView(BaseModel):
     enrolment_ends_at: datetime | None
     navigation: list[dict[str, object]]
     tutor_enabled: bool
+    # Translation languages besides `language`.
+    languages: list[str] = []
     publish_state: str
     visibility: str
     invite_code: str | None

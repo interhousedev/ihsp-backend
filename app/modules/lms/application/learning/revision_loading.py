@@ -34,7 +34,7 @@ async def load_rendered(
     if cached is not None:
         return cached
     revision = await load_revision(uow, revision_id)
-    rendered = render_revision(revision.id, revision.content)
+    rendered = render_revision(revision.id, revision.content, revision.file_ids)
     cache.put(rendered)
     return rendered
 
@@ -52,7 +52,7 @@ async def load_rendered_many(
         else:
             missing.append(revision_id)
     for revision in (await uow.revisions.get_many(missing)).values():
-        rendered = render_revision(revision.id, revision.content)
+        rendered = render_revision(revision.id, revision.content, revision.file_ids)
         cache.put(rendered)
         renders[revision.id] = rendered
     return renders

@@ -53,7 +53,12 @@ from app.modules.lms.ports.learning.ai_review_store import (
     NewAiReviewMessage,
 )
 from app.shared.actor import Actor
-from app.shared.base_error import ForbiddenError
+from app.shared.base_error import BaseError, ForbiddenError
+from app.shared.contracts.external_sources import (
+    ExternalSourceReader,
+    find_source_links,
+    parse_source,
+)
 from app.shared.contracts.files import FilePurpose, FileRef, FilesApi
 from app.shared.contracts.identity import IdentityDirectory
 from app.shared.limits import LimitsProvider
@@ -208,6 +213,7 @@ class AiReviews:
         source_reader: LmsSourceReaderImpl,
         model: AiReviewModel | None,
         web: AiReviewWeb | None,
+        sources: ExternalSourceReader | None,
         limits: LimitsProvider,
         rate_limiter: RateLimiter,
         completion: StepCompletion,
@@ -221,6 +227,7 @@ class AiReviews:
         self.source_reader = source_reader
         self.model = model
         self.web = web
+        self.sources = sources
         self.limits = limits
         self.rate_limiter = rate_limiter
         self.completion = completion
@@ -229,6 +236,10 @@ class AiReviews:
         """Attach the model and web search once the ai module is built."""
         self.model = model
         self.web = web
+
+    def bind_sources(self, sources: ExternalSourceReader) -> None:
+        """Attach the GitHub and Google Drive reader for linked work."""
+        self.sources = sources
 
     # - - - Access - - -
 
@@ -516,8 +527,11 @@ class AiReviews:
             }
             for m in history[-review.MAX_HISTORY :]
         ]
-        messages.append({"role": "user", "content": review.work_content(text, work)})
         bind_ai_session("lms_ai_review", session.id)
+        external = await self._external(block, text, work, mode)
+        messages.append(
+            {"role": "user", "content": review.work_content(text, work, external)}
+        )
         answer = await self.model.answer(
             system=review.system_prompt(context, mode), messages=messages
         )
@@ -661,6 +675,128 @@ class AiReviews:
         return (await self.web.search(actor, query=query, locale=locale))[
             : review.MAX_WEB_CHARS
         ]
+
+    async def _external(
+        self,
+        block: AiReviewBlock,
+        text: str,
+        work: Sequence[review.WorkFile],
+        mode: review.Mode,
+    ) -> str:
+        """Files of the student's GitHub and Drive links that the model asked for.
+
+        At most `MAX_SOURCE_ROUNDS` request rounds and `MAX_SOURCE_FILES` files,
+        each file and the whole text clipped to their byte caps. Only files of
+        the student's own links are read; a failed read becomes a note.
+        """
+        if (
+            not block.external_sources
+            or self.sources is None
+            or self.model is None
+            or mode == "chat"
+        ):
+            return ""
+        links = find_source_links(text, *(w.text for w in work))
+        if not links:
+            return ""
+        allowed: set[str] = set()
+        listings: list[str] = []
+        for link in links[: review.MAX_SOURCE_LINKS]:
+            listings.append(await self._listing(link, allowed))
+        system = review.sources_prompt(
+            block, "\n\n".join(listings)[: review.MAX_SOURCE_LISTING_CHARS]
+        )
+        return await self._rounds(system, text, [w for w in work if w.text], allowed)
+
+    async def _rounds(
+        self,
+        system: str,
+        text: str,
+        texts: list[review.WorkFile],
+        allowed: set[str],
+    ) -> str:
+        """The request rounds: the model names files, we read them within the caps."""
+        assert self.model is not None
+        parts: list[str] = []
+        seen: set[str] = set()
+        used = 0
+        for _ in range(review.MAX_SOURCE_ROUNDS):
+            if len(seen) >= review.MAX_SOURCE_FILES:
+                break
+            content = review.work_content(text, texts, "\n\n".join(parts))
+            request = await self.model.request_sources(
+                system=system, messages=[{"role": "user", "content": content}]
+            )
+            wanted = list(
+                dict.fromkeys(
+                    r.url.strip()
+                    for r in request.requests[: review.MAX_SOURCE_REQUESTS]
+                    if r.url.strip() and r.url.strip() not in seen
+                )
+            )
+            used = await self._read_wanted(wanted, allowed, seen, parts, used)
+            if request.done or not wanted:
+                break
+        return "\n\n".join(parts)
+
+    async def _read_wanted(
+        self,
+        wanted: list[str],
+        allowed: set[str],
+        seen: set[str],
+        parts: list[str],
+        used: int,
+    ) -> int:
+        """Reads the wanted files into `parts`; returns the bytes used so far."""
+        for url in wanted:
+            if len(seen) >= review.MAX_SOURCE_FILES:
+                break
+            if used >= review.MAX_SOURCE_TOTAL_BYTES:
+                parts.append(f"## {url[:200]}\n[not read: total size limit]")
+                break
+            seen.add(url)
+            part = await self._read_source(
+                url, allowed, review.MAX_SOURCE_TOTAL_BYTES - used
+            )
+            used += len(part.encode())
+            parts.append(part)
+        return used
+
+    async def _listing(self, link: str, allowed: set[str]) -> str:
+        """The files of one linked source; grants reading the source and them."""
+        assert self.sources is not None
+        allowed.add(parse_source(link).key)
+        try:
+            listing = await self.sources.list_repo(link)
+        except BaseError as exc:
+            return f"## {link[:200]}\n[not listed: {exc.code}]"
+        for entry in listing.entries:
+            try:
+                allowed.add(parse_source(entry.url).key)
+            except BaseError:
+                continue
+        lines = [f"- {e.kind} {e.path} {e.url}" for e in listing.entries]
+        if listing.truncated:
+            lines.append("- (more files not shown)")
+        return f"## {listing.source}\n" + "\n".join(lines)
+
+    async def _read_source(self, url: str, allowed: set[str], room: int) -> str:
+        """One requested file clipped to the caps, or a note why it was not read."""
+        assert self.sources is not None
+        head = f"## {url[:200]}\n"
+        try:
+            if parse_source(url).key not in allowed:
+                return head + "[not read: not one of the student's links]"
+            file = await self.sources.read_file(url)
+        except BaseError as exc:
+            return head + f"[not read: {exc.code}]"
+        if file.skipped:
+            return head + f"[not read: {file.skipped}]"
+        head = f"## {file.source} ({file.url})\n"
+        limit = min(review.MAX_SOURCE_FILE_BYTES, room - len(head.encode()))
+        body = review.clip_bytes(file.text, limit)
+        cut = "\n[cut: size limit]" if len(body) < len(file.text) else ""
+        return head + body + cut
 
 
 # - - - Verdict of a stored review - - -

@@ -4,6 +4,7 @@ from uuid import UUID
 
 from app.modules.lms.application.learning.course_page import CoursePageBuilder
 from app.modules.lms.application.learning.step_context import staff_access
+from app.modules.lms.application.learning.translated import LearnerTranslations
 from app.modules.lms.application.learning.types import UowFactory
 from app.modules.lms.application.learning.views import LearningCoursePageView
 from app.modules.lms.domain.learning.entities import Enrollment, LearningCourse
@@ -28,13 +29,21 @@ async def find_course(
 class GetCoursePage:
     """Show a course to someone who may see it."""
 
-    def __init__(self, uow_factory: UowFactory, builder: CoursePageBuilder) -> None:
+    def __init__(
+        self,
+        uow_factory: UowFactory,
+        builder: CoursePageBuilder,
+        translations: LearnerTranslations | None = None,
+    ) -> None:
         """Store collaborators."""
         self.uow_factory = uow_factory
         self.builder = builder
+        self.translations = translations
 
-    async def execute(self, actor: Actor, slug: str) -> LearningCoursePageView:
-        """Return the page; invite-only courses are hidden from non-members."""
+    async def execute(
+        self, actor: Actor, slug: str, lang: str | None = None
+    ) -> LearningCoursePageView:
+        """Return the page in ``lang``; invite-only courses are hidden from others."""
         async with self.uow_factory() as uow:
             course = await find_course(uow, slug)
             if course is None:
@@ -43,7 +52,9 @@ class GetCoursePage:
             await self._check_visible(uow, actor, course, enrollment)
             page = await self.builder.build(uow, actor, course, enrollment)
             await uow.commit()
-        return page
+        if self.translations is None:
+            return page
+        return await self.translations.page(course, page, lang)
 
     async def _check_visible(
         self,

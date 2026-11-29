@@ -4,6 +4,8 @@ import math
 from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
+from app.shared.rich_text import html_to_text
+
 WORDS_PER_MINUTE: Final = 200
 SECONDS_PER_QUESTION: Final = 60
 SECONDS_PER_CARD: Final = 15
@@ -20,7 +22,8 @@ def _seconds(block: Mapping[str, Any]) -> float:
     """Return the working time one rendered block asks for, in seconds."""
     kind = block.get("type")
     if kind == "text":
-        return len(str(block.get("markdown") or "").split()) * 60 / WORDS_PER_MINUTE
+        words = html_to_text(str(block.get("html") or "")).split()
+        return len(words) * 60 / WORDS_PER_MINUTE
     if kind == "test":
         rules = block.get("rules") or {}
         limit = rules.get("time_limit_sec")

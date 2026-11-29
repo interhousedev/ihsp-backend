@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from app.modules.lms.application.html_images import resolve_text_images
 from app.modules.lms.application.learning.attempt_presenter import number
 from app.modules.lms.application.learning.course_page import (
     CoursePageBuilder,
@@ -17,6 +18,7 @@ from app.modules.lms.application.learning.get_step_view import (
 )
 from app.modules.lms.application.learning.revision_loading import load_rendered
 from app.modules.lms.application.learning.step_context import load_live_step
+from app.modules.lms.application.learning.translated import LearnerTranslations
 from app.modules.lms.application.learning.types import UowFactory
 from app.modules.lms.application.learning.views import (
     LearningAiReviewBlockView,
@@ -38,6 +40,7 @@ from app.modules.lms.domain.learning.landing import (
 )
 from app.modules.lms.domain.learning.live import RenderCache, RenderedRevision
 from app.shared.clock import Clock
+from app.shared.contracts.files import FilesApi
 
 CATALOG_LIMIT = 200
 
@@ -56,12 +59,16 @@ class PublicCourses:
         builder: CoursePageBuilder,
         cache: RenderCache,
         clock: Clock,
+        translations: LearnerTranslations | None = None,
+        files: FilesApi | None = None,
     ) -> None:
-        """Store collaborators."""
+        """Store collaborators; ``files`` signs the images of text blocks."""
         self.uow_factory = uow_factory
         self.builder = builder
         self.cache = cache
         self.clock = clock
+        self.translations = translations
+        self.files = files
 
     async def catalog(self, query: str | None = None) -> list[LearningCourseCardView]:
         """Return the publicly viewable courses, optionally filtered by title."""
@@ -90,7 +97,9 @@ class PublicCourses:
             for c in courses
         ]
 
-    async def page(self, slug: str) -> LearningGuestCoursePageView:
+    async def page(
+        self, slug: str, lang: str | None = None
+    ) -> LearningGuestCoursePageView:
         """Return the course page for a guest; `slug` may also be the course id.
 
         The player's address carries the id, so it can ask for the outline too.
@@ -103,9 +112,14 @@ class PublicCourses:
             )
             if course is None or not publicly_viewable(course):
                 raise CourseNotFoundError(params={"slug": slug})
-            return await self.builder.build_guest(uow, course)
+            page = await self.builder.build_guest(uow, course)
+        if self.translations is None:
+            return page
+        return await self.translations.page(course, page, lang)
 
-    async def step(self, course_id: UUID, step_id: UUID) -> LearningStepView:
+    async def step(
+        self, course_id: UUID, step_id: UUID, lang: str | None = None
+    ) -> LearningStepView:
         """Return a lesson of a public course with no personal state.
 
         A course with an enrolment window shows its lessons to guests only
@@ -121,10 +135,23 @@ class PublicCourses:
             ):
                 raise CourseNotFoundError(params={"course_id": str(course_id)})
             await self.builder.gate.require_step(uow, None, course_id, step_id)
-            rendered = await load_rendered(
-                uow, self.cache, context.live_step.revision_id
-            )
-        blocks = [_guest_block(block, rendered) for block in deepcopy(rendered.blocks)]
+            if self.translations is None:
+                rendered = await load_rendered(
+                    uow, self.cache, context.live_step.revision_id
+                )
+            else:
+                rendered = await self.translations.rendered(
+                    uow,
+                    self.cache,
+                    course,
+                    step_id,
+                    context.live_step.revision_id,
+                    lang,
+                )
+            blocks = [
+                _guest_block(block, rendered) for block in deepcopy(rendered.blocks)
+            ]
+            await resolve_text_images(blocks, self.files, rendered.file_ids)
         return LearningStepView(
             step_id=step_id,
             revision_id=rendered.revision_id,

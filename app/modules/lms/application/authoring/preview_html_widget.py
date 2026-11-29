@@ -33,17 +33,18 @@ class PreviewHtmlWidget:
                 raise StepNotFoundError(params={"step_id": str(step_id)})
             (await access_to(uow, actor, course_id)).require(VIEW_DRAFTS)
         content = StepContent.model_validate(step.draft)
-        package_id = next(
+        block = next(
             (
-                block.package_id
-                for block in content.blocks
-                if isinstance(block, HtmlBlock) and block.id == block_id
+                b
+                for b in content.blocks
+                if isinstance(b, HtmlBlock) and b.id == block_id
             ),
-            "",
+            None,
         )
-        if not package_id:
+        package_id = block.package_id if block else ""
+        if block is None or not package_id:
             raise HtmlWidgetBlockNotFoundError(params={"block_id": block_id})
-        launch = self.links.launch(course_id, UUID(package_id))
+        launch = self.links.launch(course_id, UUID(package_id), block.allowed_sources)
         return HtmlWidgetLaunchView(
             base_url=launch.base_url,
             entry_url=launch.entry_url,

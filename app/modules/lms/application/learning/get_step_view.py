@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from app.modules.lms.application.html_images import resolve_text_images
 from app.modules.lms.application.learning.attempt_finisher import AttemptFinisher
 from app.modules.lms.application.learning.attempt_presenter import (
     attempt_result,
@@ -23,6 +24,7 @@ from app.modules.lms.application.learning.step_context import (
     load_live_step,
     staff_access,
 )
+from app.modules.lms.application.learning.translated import LearnerTranslations
 from app.modules.lms.application.learning.types import UowFactory
 from app.modules.lms.application.learning.views import (
     LearningAiReviewBlockView,
@@ -41,7 +43,11 @@ from app.modules.lms.application.learning.views import (
     LearningVideoBlockView,
     StepBlockView,
 )
-from app.modules.lms.domain.learning.block_results import stored_result
+from app.modules.lms.domain.learning.block_results import (
+    SEEN_PREFIX,
+    stored_result,
+    was_seen,
+)
 from app.modules.lms.domain.learning.cards import select_next
 from app.modules.lms.domain.learning.entities import Attempt, StepState
 from app.modules.lms.domain.learning.errors import (
@@ -55,6 +61,7 @@ from app.modules.lms.ports.learning.daily_counters import DailyCounters
 from app.modules.lms.ports.learning.unit_of_work import LearningUnitOfWork
 from app.shared.actor import Actor
 from app.shared.clock import Clock, local_today
+from app.shared.contracts.files import FilesApi
 
 
 class GetStepView:
@@ -68,19 +75,27 @@ class GetStepView:
         finisher: AttemptFinisher,
         counters: DailyCounters,
         gate: AudienceGate,
+        translations: LearnerTranslations | None = None,
+        files: FilesApi | None = None,
     ) -> None:
-        """Store collaborators."""
+        """Store collaborators; ``files`` signs the images of text blocks."""
         self.uow_factory = uow_factory
         self.clock = clock
         self.cache = cache
         self.finisher = finisher
         self.counters = counters
         self.gate = gate
+        self.translations = translations
+        self.files = files
 
     async def execute(
-        self, actor: Actor, course_id: UUID, step_id: UUID
+        self, actor: Actor, course_id: UUID, step_id: UUID, lang: str | None = None
     ) -> LearningStepView:
-        """Return the step; attempts whose time ran out are submitted on the way."""
+        """Return the step in ``lang`` (source fallback); expired attempts end here.
+
+        Attempts, answers and progress are keyed by ids, so they are the same in
+        every language.
+        """
         now = self.clock.now()
         async with self.uow_factory() as uow:
             context = await load_live_step(uow, step_id)
@@ -91,11 +106,22 @@ class GetStepView:
             await self.finisher.finish_expired(
                 uow, actor.user_id, step_id, preview=False, now=now
             )
-            rendered = await load_rendered(
-                uow, self.cache, context.live_step.revision_id
-            )
+            if self.translations is None:
+                rendered = await load_rendered(
+                    uow, self.cache, context.live_step.revision_id
+                )
+            else:
+                rendered = await self.translations.rendered(
+                    uow,
+                    self.cache,
+                    context.course,
+                    step_id,
+                    context.live_step.revision_id,
+                    lang,
+                )
             state = await uow.states.get(actor.user_id, step_id)
-            blocks = await self._blocks(uow, actor, step_id, rendered, state)
+            blocks = await self._blocks(uow, actor, step_id, rendered, state, lang)
+            await resolve_text_images(blocks, self.files, rendered.file_ids)
             await uow.commit()
         return LearningStepView(
             step_id=step_id,
@@ -131,6 +157,7 @@ class GetStepView:
         step_id: UUID,
         rendered: RenderedRevision,
         state: StepState | None,
+        lang: str | None = None,
     ) -> list[StepBlockView]:
         """Fill the cached render with the student's attempts, cards and passes."""
         by_block: dict[str, list[Attempt]] = defaultdict(list)
@@ -144,7 +171,9 @@ class GetStepView:
                 total = rendered.test_points.get(block["id"], Decimal(0))
                 earned = earned_points(best_scores.get((step_id, block["id"])), total)
                 views.append(
-                    await self._quiz(uow, block, by_block[block["id"]], (total, earned))
+                    await self._quiz(
+                        uow, block, by_block[block["id"]], (total, earned), lang
+                    )
                 )
             elif block["type"] == "flashcards":
                 views.append(await self._cards(actor, block, rendered, cards))
@@ -153,7 +182,14 @@ class GetStepView:
             elif block["type"] in NEW_BLOCK_TYPES:
                 views.append(widget_block(block, stored_result(cards, block["id"])))
             else:
-                views.append(_viewed_block(block, state is not None, cards))
+                # Legacy: a step completed before seen markers existed keeps its
+                # passes; once any block is marked seen, passes are per block.
+                done = (
+                    state is not None
+                    and state.completed_at is not None
+                    and not any(key.startswith(SEEN_PREFIX) for key in cards)
+                )
+                views.append(_viewed_block(block, cards, done))
         return views
 
     async def _quiz(
@@ -162,6 +198,7 @@ class GetStepView:
         block: dict[str, Any],
         attempts: list[Attempt],
         points: tuple[Decimal, Decimal],
+        lang: str | None = None,
     ) -> LearningQuizBlockView:
         """Fill the attempts left, the best result, the open attempt and points."""
         rules = block["rules"]
@@ -173,7 +210,7 @@ class GetStepView:
             id=block["id"],
             type="test",
             rules=LearningQuizRulesView(**{**rules, "attempts_left": left}),
-            best=await self._best(uow, attempts, left),
+            best=await self._best(uow, attempts, left, lang),
             open_attempt_id=open_attempt.id if open_attempt else None,
             last_attempt_id=last_submitted.id if last_submitted else None,
             passed=any(a.passed for a in attempts if a.is_submitted),
@@ -182,15 +219,24 @@ class GetStepView:
         )
 
     async def _best(
-        self, uow: LearningUnitOfWork, attempts: list[Attempt], left: int | None
+        self,
+        uow: LearningUnitOfWork,
+        attempts: list[Attempt],
+        left: int | None,
+        lang: str | None = None,
     ) -> LearningAttemptResultView | None:
-        """Return the best submitted attempt (ties go to the later one)."""
+        """Return the best submitted attempt (ties go to the later one), in ``lang``."""
         submitted = [a for a in attempts if a.is_submitted]
         if not submitted:
             return None
         best = max(submitted, key=lambda a: (a.effective_score or 0, a.attempt_no))
         revision = await load_revision(uow, best.revision_id)
-        test = find_test_block(revision.content, best.block_id)
+        content = revision.content
+        if self.translations is not None:
+            content = await self.translations.attempt_content(
+                uow, best.step_id, content, lang
+            )
+        test = find_test_block(content, best.block_id)
         show = review_visible(
             test.config.show_answers, passed=bool(best.passed), attempts_left=left
         )
@@ -233,14 +279,16 @@ def widget_block(
             score=float(stored.get("score", 0)),
             max_score=float(stored.get("max_score", 0)),
             completed=bool(stored.get("passed")),
-            verified=stored.get("kind") != "widget",
+            verified=bool(stored.get("verified", stored.get("kind") != "widget")),
         )
         if stored
         else None
     )
     passed = bool(stored and stored.get("passed"))
     if block["type"] == "exam":
-        return LearningExamBlockView(**block, result=result, passed=passed)
+        # An exam that hides its results shows only that it was taken.
+        shown = None if block.get("results") == "none" else result
+        return LearningExamBlockView(**block, result=shown, passed=passed)
     if block["type"] == "code":
         return LearningCodeBlockView(**block, result=result, passed=passed)
     return LearningHtmlBlockView(**block, result=result, passed=passed)
@@ -280,12 +328,18 @@ def _scored_earned(rendered: RenderedRevision, cards: Mapping[str, Any]) -> floa
 
 
 def _viewed_block(
-    block: dict[str, Any], viewed: bool, cards: Mapping[str, Any]
+    block: dict[str, Any], cards: Mapping[str, Any], completed: bool
 ) -> StepBlockView:
-    """An AI review (passed once reviewed), a video or a text block (once viewed)."""
+    """An AI review (passed once reviewed), a video or a text block (once seen).
+
+    Text and video blocks are passed by their own seen marker or a completed
+    step, never by the step state merely existing: opening the lesson or saving
+    a video position does not read the other blocks.
+    """
     if block["type"] == "ai_review":
         marker = stored_result(cards, block["id"]) or {}
         return LearningAiReviewBlockView(**block, passed=bool(marker.get("passed")))
+    seen = completed or was_seen(cards, block["id"])
     if block["type"] == "video":
-        return LearningVideoBlockView(**block, passed=viewed)
-    return LearningTextBlockView(**block, passed=viewed)
+        return LearningVideoBlockView(**block, passed=seen)
+    return LearningTextBlockView(**block, passed=seen)

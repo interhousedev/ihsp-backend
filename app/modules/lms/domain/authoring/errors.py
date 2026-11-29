@@ -220,3 +220,31 @@ class LinkCheckForbiddenTargetError(ValidationFailedError):
 
     code = "lms/link-target-forbidden"
     message_key = "lms-link-target-forbidden"
+
+
+class TranslationLanguageInvalidError(ValidationFailedError):
+    """The language is not one of the course's translation languages."""
+
+    code = "lms/translation-language-invalid"
+    message_key = "lms-translation-language-invalid"
+
+
+class TranslationFieldUnknownError(ValidationFailedError):
+    """The field does not exist in the source content of the course."""
+
+    code = "lms/translation-field-unknown"
+    message_key = "lms-translation-field-unknown"
+
+
+class BlockVariantInvalidError(ValidationFailedError):
+    """The block variant does not mirror its source block (type, ids, images)."""
+
+    code = "lms/block-variant-invalid"
+    message_key = "lms-block-variant-invalid"
+
+
+class BlockVariantNotFoundError(NotFoundError):
+    """The step has no such block, or the block has no variant in the language."""
+
+    code = "lms/block-variant-not-found"
+    message_key = "lms-block-variant-not-found"

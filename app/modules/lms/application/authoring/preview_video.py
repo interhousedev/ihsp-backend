@@ -83,7 +83,8 @@ class PreviewVideoCaptions:
             (
                 block
                 for block in content.blocks
-                if isinstance(block, VideoBlock) and block.id == block_id
+                if isinstance(block, VideoBlock | InteractiveVideoBlock)
+                and block.id == block_id
             ),
             None,
         )

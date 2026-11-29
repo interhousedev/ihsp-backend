@@ -9,9 +9,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from app.modules.lms.domain.step_content import Interaction, InteractiveVideoBlock
+from app.modules.lms.domain.step_content import (
+    Interaction,
+    InteractiveVideoBlock,
+    video_complete,
+)
 
 RESULT_PREFIX: Final = "block:"
+POSITION_PREFIX: Final = "videopos:"
+SEEN_PREFIX: Final = "seen:"
 XAPI_COMPLETED: Final = "http://adlnet.gov/expapi/verbs/completed"
 XAPI_ANSWERED: Final = "http://adlnet.gov/expapi/verbs/answered"
 
@@ -26,6 +32,27 @@ def stored_result(
 ) -> Mapping[str, Any] | None:
     """Return the stored result of a block, if any."""
     return states.get(result_key(block_id))
+
+
+def position_key(block_id: str) -> str:
+    """Return the ``cards`` key of a video's resume position."""
+    return f"{POSITION_PREFIX}{block_id}"
+
+
+def stored_position(states: Mapping[str, Mapping[str, Any]], block_id: str) -> float:
+    """Return the saved resume position of a video in seconds (0 when none)."""
+    value = _number((states.get(position_key(block_id)) or {}).get("position_sec"))
+    return max(0.0, value or 0.0)
+
+
+def seen_key(block_id: str) -> str:
+    """Return the ``cards`` key that marks a text or video block as seen."""
+    return f"{SEEN_PREFIX}{block_id}"
+
+
+def was_seen(states: Mapping[str, Mapping[str, Any]], block_id: str) -> bool:
+    """Return whether the student opened this text or video block."""
+    return seen_key(block_id) in states
 
 
 def passed_block_ids(states: Mapping[str, Mapping[str, Any]]) -> set[str]:
@@ -107,13 +134,16 @@ def merge_h5p(
 
 
 def merge_widget(
-    previous: Mapping[str, Any] | None, score_pct: float, passed: bool
+    previous: Mapping[str, Any] | None,
+    score_pct: float,
+    passed: bool,
+    verified: bool = False,
 ) -> dict[str, Any]:
     """Return the stored record of a code or HTML widget: best score, sticky pass.
 
-    The browser graded it, so the record is ``verified: False``: the pass
-    completes the block, the score is shown to staff as not verified and earns
-    no points.
+    A browser-graded result is ``verified: False``: the pass completes the block,
+    the score is shown to staff as not verified and earns no points. A result
+    graded on the server (isolated code) is ``verified: True`` and earns points.
     """
     best = dict(previous or {})
     pct = min(100.0, max(0.0, float(score_pct)))
@@ -122,7 +152,7 @@ def merge_widget(
     best["kind"] = "widget"
     best["passed"] = bool(best.get("passed")) or passed
     best["completed"] = True
-    best["verified"] = False
+    best["verified"] = verified
     return best
 
 
@@ -165,13 +195,13 @@ def record_answer(
 def summary(
     block: InteractiveVideoBlock, answers: Mapping[str, Mapping[str, Any]]
 ) -> dict[str, Any]:
-    """Return score, max score and completion of the answered questions."""
+    """Return score, max score and completion (every required question answered)."""
     questions = [i for i in block.interactions if i.kind == "question"]
     score = sum(i.points for i in questions if answers.get(i.id, {}).get("correct"))
     return {
         "score": score,
         "max_score": sum(i.points for i in questions),
-        "completed": all(i.id in answers for i in questions),
+        "completed": video_complete(block, answers.keys()),
     }
 
 

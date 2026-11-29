@@ -9,6 +9,11 @@ from app.modules.lms.application.authoring.append_block import (
     parse_content,
 )
 from app.modules.lms.application.authoring.append_question import AppendQuestion
+from app.modules.lms.application.authoring.apply_block_ops import (
+    ApplyBlockOps,
+    BlockOp,
+    BlockOpError,
+)
 from app.modules.lms.application.authoring.apply_outline_ops import ApplyOutlineOps
 from app.modules.lms.application.authoring.archive_course import ArchiveCourse
 from app.modules.lms.application.authoring.create_course import CreateCourse
@@ -115,6 +120,7 @@ class LmsDraftCommandsImpl:
         create_step: CreateStep,
         append_block: AppendBlock,
         append_question: AppendQuestion,
+        apply_block_ops: ApplyBlockOps,
         create_course: CreateCourse,
         update_course_meta: UpdateCourseMeta,
         archive_course: ArchiveCourse,
@@ -135,6 +141,7 @@ class LmsDraftCommandsImpl:
         self._create_step = create_step
         self._append_block = append_block
         self._append_question = append_question
+        self._apply_block_ops = apply_block_ops
 
     async def create_section(
         self, actor: Actor, course_id: UUID, title: str, *, via_mcp: bool
@@ -176,6 +183,32 @@ class LmsDraftCommandsImpl:
         """Add a block to a draft step: at the end, or at `position`."""
         return await self._append_block.execute(
             actor, step_id, block, via=_via(via_mcp), position=position
+        )
+
+    async def apply_block_ops(
+        self,
+        actor: Actor,
+        step_id: UUID,
+        ops: list[dict[str, Any]],
+        *,
+        dry_run: bool,
+        input_errors: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Apply a batch of block edits to a draft step, all or nothing."""
+        return await self._apply_block_ops.execute(
+            actor,
+            step_id,
+            [
+                BlockOp(
+                    op=o["op"],
+                    block_id=o.get("block_id"),
+                    block=o.get("block"),
+                    position=o.get("position"),
+                )
+                for o in ops
+            ],
+            dry_run=dry_run,
+            input_errors=[BlockOpError(**e) for e in input_errors],
         )
 
     async def add_question(

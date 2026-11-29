@@ -80,6 +80,13 @@ class ExamModuleClosedError(ConflictError):
     message_key = "lms-learn-exam-module-closed"
 
 
+class ExamQuestionLockedError(ConflictError):
+    """The exam forbids going back and a later question was already answered."""
+
+    code = "lms/exam-question-locked"
+    message_key = "lms-learn-exam-question-locked"
+
+
 class CardNotFoundError(NotFoundError):
     """The flash card does not exist (any more) in the step."""
 

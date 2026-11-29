@@ -193,17 +193,6 @@ class CoachReply:
             min_level=target,
         )
 
-    async def explain_mistake(
-        self, actor: Actor, session_id: UUID, answer: str
-    ) -> CoachReplyView:
-        """Explain what is wrong in the learner's answer without giving the solution."""
-        return await self._turn(
-            actor,
-            session_id,
-            f"Explain what is wrong in my answer: {answer.strip()}",
-            answer=answer.strip(),
-        )
-
     async def _turn(
         self,
         actor: Actor,
@@ -211,7 +200,6 @@ class CoachReply:
         message: str,
         *,
         min_level: int = 0,
-        answer: str | None = None,
     ) -> CoachReplyView:
         session = await self.sessions.get_for_user(session_id, actor.user_id)
         if session is None:
@@ -231,8 +219,6 @@ class CoachReply:
         attempt = await self.attempts.last_attempt(
             actor.user_id, session.step_id, session.block_id
         )
-        if answer is not None:
-            attempt = replace(attempt, last_answer=answer, wrong=True)
         if not attempt.wrong:
             attempt = replace(attempt, last_answer=None)
         history = [CoachMessage(t.role, t.text) for t in session.turns]

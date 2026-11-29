@@ -14,6 +14,7 @@ from app.modules.lms.application.learning.step_context import (
     load_live_step,
     staff_access,
 )
+from app.modules.lms.application.learning.translated import LearnerTranslations
 from app.modules.lms.application.learning.types import UowFactory
 from app.modules.lms.application.learning.views import LearningAttemptView
 from app.modules.lms.domain.learning.access import VIEW_DRAFTS
@@ -48,6 +49,7 @@ class StartAttempt:
         finisher: AttemptFinisher,
         previews: PreviewRevisions,
         gate: AudienceGate,
+        translations: LearnerTranslations | None = None,
     ) -> None:
         """Store collaborators."""
         self.uow_factory = uow_factory
@@ -55,9 +57,16 @@ class StartAttempt:
         self.finisher = finisher
         self.previews = previews
         self.gate = gate
+        self.translations = translations
 
     async def execute(
-        self, actor: Actor, step_id: UUID, block_id: str, *, preview: bool
+        self,
+        actor: Actor,
+        step_id: UUID,
+        block_id: str,
+        *,
+        preview: bool,
+        lang: str | None = None,
     ) -> LearningAttemptView:
         """Return the open attempt or a new one.
 
@@ -67,7 +76,7 @@ class StartAttempt:
         revision_id = await self._preview_revision(actor, step_id) if preview else None
         for _ in range(START_TRIES):
             try:
-                return await self._start(actor, step_id, block_id, revision_id)
+                return await self._start(actor, step_id, block_id, revision_id, lang)
             except AttemptNumberTakenError:
                 continue
         raise AttemptStartConflictError(params={"step_id": str(step_id)})
@@ -80,7 +89,12 @@ class StartAttempt:
         return await self.previews.ensure_preview_revision(step_id, actor)
 
     async def _start(
-        self, actor: Actor, step_id: UUID, block_id: str, preview_revision: UUID | None
+        self,
+        actor: Actor,
+        step_id: UUID,
+        block_id: str,
+        preview_revision: UUID | None,
+        lang: str | None = None,
     ) -> LearningAttemptView:
         """One try: resume an open attempt, refuse by the rules, or create one."""
         now = self.clock.now()
@@ -106,7 +120,9 @@ class StartAttempt:
                         uow, actor, step_id, revision, test, now, preview=preview
                     )
             view = (
-                None if attempt is None else await _view(uow, attempt, revision, test)
+                None
+                if attempt is None
+                else await _view(uow, self.translations, attempt, revision, lang)
             )
             await uow.commit()
         if view is None:
@@ -221,10 +237,18 @@ async def _load_step(uow: LearningUnitOfWork, step_id: UUID) -> LearningStep:
 
 
 async def _view(
-    uow: LearningUnitOfWork, attempt: Attempt, revision: RevisionData, test: TestBlock
+    uow: LearningUnitOfWork,
+    translations: LearnerTranslations | None,
+    attempt: Attempt,
+    revision: RevisionData,
+    lang: str | None,
 ) -> LearningAttemptView:
-    """Return the attempt as the student sees it; load its own revision if needed."""
+    """Return the attempt as the student sees it, in ``lang``, on its revision."""
     if attempt.revision_id != revision.id:
-        own = await load_revision(uow, attempt.revision_id)
-        test = find_test_block(own.content, attempt.block_id)
-    return attempt_view(attempt, test)
+        revision = await load_revision(uow, attempt.revision_id)
+    content = revision.content
+    if translations is not None:
+        content = await translations.attempt_content(
+            uow, attempt.step_id, content, lang
+        )
+    return attempt_view(attempt, find_test_block(content, attempt.block_id))

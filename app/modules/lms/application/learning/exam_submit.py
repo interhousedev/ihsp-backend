@@ -31,7 +31,8 @@ class SubmitExamModule(ExamUseCase):
                 return
             if accepts_answers(run, now):
                 module = find_module(exam.block, module_id)[1]
-                close_run(run, module, min(now, run.deadline_at), late=False)
+                at = min(now, run.deadline_at)
+                close_run(run, exam.block, module, at, late=False)
 
         view, _ = await self.run(actor, step_id, block_id, submit)
         return view

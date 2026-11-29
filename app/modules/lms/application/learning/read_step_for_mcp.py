@@ -71,6 +71,14 @@ def _code_fields(block: dict[str, Any]) -> dict[str, Any]:
         "instructions": block["instructions"],
         "starter": block["starter"],
         "tests": [test["name"] for test in block["tests"]],
+        "languages": block.get("languages", []),
+        "variants": {
+            name: {
+                "starter_code": v.get("starter_code", ""),
+                "tests": [t["name"] for t in v.get("tests", [])],
+            }
+            for name, v in block.get("variants", {}).items()
+        },
     }
 
 
@@ -78,7 +86,7 @@ def _block(block: dict[str, Any], attempts: list[Attempt]) -> dict[str, Any]:
     kind = block["type"]
     base = {"id": block["id"], "type": kind}
     if kind == "text":
-        return {**base, "markdown": block["markdown"]}
+        return {**base, "html": block["html"]}
     if kind in ("video", "interactive_video"):
         upload = block.get("source") == "upload"
         return {

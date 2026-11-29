@@ -28,6 +28,7 @@ def _to_entity(row: Course) -> LearningCourse:
         banner_file_id=row.banner_file_id,
         accent_color=row.accent_color,
         language=row.language,
+        languages=tuple(row.languages or ()),
         level=row.level,
         workload_hours_per_week=row.workload_hours_per_week,
         duration_weeks=row.duration_weeks,

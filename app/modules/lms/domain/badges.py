@@ -513,3 +513,215 @@ def earned(
         if match is not None:
             result[badge_id] = match.at
     return result
+
+
+# - - - Rule as text - - -
+
+# Per event and locale: the phrase without a count, the phrase with ``{n}`` (and
+# ``{u}``, the noun agreeing with ``n``) and the noun forms (en: one, other;
+# ru: one, few, many).
+_EVENT_TEXT: dict[BadgeEvent, dict[str, tuple[str, str, tuple[str, ...]]]] = {
+    BadgeEvent.STEP_COMPLETED: {
+        "en": ("Complete a lesson", "Complete {n} {u}", ("lesson", "lessons")),
+        "ru": ("Пройти урок", "Пройти {n} {u}", ("урок", "урока", "уроков")),
+        "uz": ("Darsni yakunlash", "{n} ta darsni yakunlash", ()),
+    },
+    BadgeEvent.SECTION_COMPLETED: {
+        "en": ("Complete a section", "Complete {n} {u}", ("section", "sections")),
+        "ru": ("Пройти раздел", "Пройти {n} {u}", ("раздел", "раздела", "разделов")),
+        "uz": ("Boʻlimni yakunlash", "{n} ta boʻlimni yakunlash", ()),
+    },
+    BadgeEvent.TEST_PASSED: {
+        "en": ("Pass a test", "Pass {n} {u}", ("test", "tests")),
+        "ru": ("Сдать тест", "Сдать {n} {u}", ("тест", "теста", "тестов")),
+        "uz": ("Testdan oʻtish", "{n} ta testdan oʻtish", ()),
+    },
+    BadgeEvent.EXAM_SCORED: {
+        "en": ("Take an exam", "Take {n} {u}", ("exam", "exams")),
+        "ru": ("Сдать экзамен", "Сдать {n} {u}", ("экзамен", "экзамена", "экзаменов")),
+        "uz": ("Imtihon topshirish", "{n} ta imtihon topshirish", ()),
+    },
+    BadgeEvent.STREAK_REACHED: {
+        "en": ("Keep a learning streak", "Keep a {n}-day learning streak", ()),
+        "ru": (
+            "Заниматься несколько дней подряд",
+            "Заниматься {n} {u} подряд",
+            ("день", "дня", "дней"),
+        ),
+        "uz": ("Ketma-ket oʻqish", "{n} kun ketma-ket oʻqish", ()),
+    },
+    BadgeEvent.COURSE_COMPLETED: {
+        "en": ("Complete the course", "Complete the course", ()),
+        "ru": ("Завершить курс", "Завершить курс", ()),
+        "uz": ("Kursni yakunlash", "Kursni yakunlash", ()),
+    },
+    BadgeEvent.REVIEWS_DONE: {
+        "en": ("Review flashcards", "Review {n} {u} in a day", ("card", "cards")),
+        "ru": (
+            "Повторить карточки",
+            "Повторить {n} {u} за день",
+            ("карточку", "карточки", "карточек"),
+        ),
+        "uz": (
+            "Kartochkalarni takrorlash",
+            "Bir kunda {n} ta kartochka takrorlash",
+            (),
+        ),
+    },
+    BadgeEvent.LEVEL_REACHED: {
+        "en": ("Reach a new level", "Reach level {n}", ()),
+        "ru": ("Достичь нового уровня", "Достичь уровня {n}", ()),
+        "uz": ("Yangi darajaga erishish", "{n}-darajaga erishish", ()),
+    },
+    BadgeEvent.COACH_RESOLVED: {
+        "en": ("Follow a coach tip", "Follow {n} coach {u}", ("tip", "tips")),
+        "ru": (
+            "Выполнить совет наставника",
+            "Выполнить {n} {u} наставника",
+            ("совет", "совета", "советов"),
+        ),
+        "uz": (
+            "Murabbiy maslahatini bajarish",
+            "Murabbiyning {n} ta maslahatini bajarish",
+            (),
+        ),
+    },
+    BadgeEvent.COURSES_COMPLETED: {
+        "en": ("Complete a course", "Complete {n} {u}", ("course", "courses")),
+        "ru": ("Завершить курс", "Завершить {n} {u}", ("курс", "курса", "курсов")),
+        "uz": ("Kursni yakunlash", "{n} ta kursni yakunlash", ()),
+    },
+}
+
+_CLAUSE_TEXT: dict[str, dict[str, str]] = {
+    "score": {
+        "en": "with a score of at least {v}%",
+        "ru": "с результатом не ниже {v}%",
+        "uz": "kamida {v}% natija bilan",
+    },
+    "count": {
+        "en": "at least {v} times",
+        "ru": "не менее {v} раз",
+        "uz": "kamida {v} marta",
+    },
+    "section": {
+        "en": "in the section «{t}»",
+        "ru": "в разделе «{t}»",
+        "uz": "«{t}» boʻlimida",
+    },
+    "any_section": {
+        "en": "in a chosen section",
+        "ru": "в выбранном разделе",
+        "uz": "tanlangan boʻlimda",
+    },
+    "step": {
+        "en": "in the lesson «{t}»",
+        "ru": "в уроке «{t}»",
+        "uz": "«{t}» darsida",
+    },
+    "any_step": {
+        "en": "in a chosen lesson",
+        "ru": "в выбранном уроке",
+        "uz": "tanlangan darsda",
+    },
+    "within": {
+        "en": "within {v} days of enrolling",
+        "ru": "в течение {v} дн. после записи на курс",
+        "uz": "kursga yozilgandan keyin {v} kun ichida",
+    },
+    "and": {"en": " and ", "ru": " и ", "uz": " va "},
+    "or": {"en": " or ", "ru": " или ", "uz": " yoki "},
+    "not": {"en": "not {x}", "ru": "не {x}", "uz": "{x} emas"},
+}
+
+
+def _noun(locale: str, n: int, forms: tuple[str, ...]) -> str:
+    if not forms:
+        return ""
+    if locale == "ru":
+        if n % 10 == 1 and n % 100 != 11:
+            return forms[0]
+        if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+            return forms[1]
+        return forms[2]
+    return forms[0] if n == 1 else forms[-1]
+
+
+def _split_count(node: Condition | None) -> tuple[int | None, Condition | None]:
+    """Fold a top-level count into the event phrase; return it and the rest."""
+    match node:
+        case CountAtLeast(value):
+            return value, None
+        case AllOf(items):
+            for index, item in enumerate(items):
+                if isinstance(item, CountAtLeast):
+                    rest = items[:index] + items[index + 1 :]
+                    return item.value, rest[0] if len(rest) == 1 else AllOf(rest)
+    return None, node
+
+
+class _RuleText:
+    """Renders conditions in one locale with the course titles at hand."""
+
+    def __init__(
+        self,
+        locale: str,
+        sections: Mapping[str, str],
+        steps: Mapping[UUID, str],
+    ) -> None:
+        self.locale = locale
+        self.sections = sections
+        self.steps = steps
+
+    def text(self, key: str, **values: object) -> str:
+        return _CLAUSE_TEXT[key][self.locale].format(**values)
+
+    def clause(self, node: Condition, nested: bool = False) -> str:
+        match node:
+            case ScoreAtLeast(value):
+                return self.text("score", v=value)
+            case CountAtLeast(value):
+                return self.text("count", v=value)
+            case WithinDays(value):
+                return self.text("within", v=value)
+            case SectionIs(section_id):
+                title = self.sections.get(section_id)
+                if title:
+                    return self.text("section", t=title)
+                return self.text("any_section")
+            case StepIs(step_id):
+                title = self.steps.get(step_id)
+                if title:
+                    return self.text("step", t=title)
+                return self.text("any_step")
+            case Not(item):
+                return self.text("not", x=self.clause(item, nested=True))
+            case AllOf(items) | AnyOf(items):
+                joiner = self.text("and" if isinstance(node, AllOf) else "or")
+                body = joiner.join(self.clause(i, nested=True) for i in items)
+                return f"({body})" if nested else body
+        return ""
+
+
+def describe_rule(
+    rule: BadgeRule,
+    locale: str,
+    sections: Mapping[str, str] | None = None,
+    steps: Mapping[UUID, str] | None = None,
+) -> str:
+    """Return the rule as a sentence in ``locale`` (uz, ru or en; else en).
+
+    ``sections`` and ``steps`` map the ids a rule names to their titles; an
+    unknown id reads as "a chosen section/lesson".
+    """
+    locale = locale if locale in LOCALES else "en"
+    count, rest = _split_count(rule.condition)
+    single, counted, forms = _EVENT_TEXT[rule.event][locale]
+    if count is None:
+        head = single
+    else:
+        head = counted.format(n=count, u=_noun(locale, count, forms))
+    if rest is None:
+        return head
+    renderer = _RuleText(locale, sections or {}, steps or {})
+    return f"{head} {renderer.clause(rest)}"

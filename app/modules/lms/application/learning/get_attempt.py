@@ -14,6 +14,7 @@ from app.modules.lms.application.learning.revision_loading import (
     load_revision,
 )
 from app.modules.lms.application.learning.step_context import staff_access
+from app.modules.lms.application.learning.translated import LearnerTranslations
 from app.modules.lms.application.learning.types import UowFactory
 from app.modules.lms.application.learning.views import (
     LearningAttemptReviewView,
@@ -82,17 +83,19 @@ class GetAttempt:
         clock: Clock,
         identity: IdentityDirectory,
         finisher: AttemptFinisher,
+        translations: LearnerTranslations | None = None,
     ) -> None:
         """Store collaborators."""
         self.uow_factory = uow_factory
         self.clock = clock
         self.identity = identity
         self.finisher = finisher
+        self.translations = translations
 
     async def execute(
-        self, actor: Actor, attempt_id: UUID
+        self, actor: Actor, attempt_id: UUID, lang: str | None = None
     ) -> LearningAttemptReviewView:
-        """Return the graded attempt; an attempt whose time ran out is graded first."""
+        """Return the graded attempt in ``lang``; an expired one is graded first."""
         now = self.clock.now()
         problem: AttemptNotSubmittedError | None = None
         async with self.uow_factory() as uow:
@@ -107,6 +110,11 @@ class GetAttempt:
             revision = await load_revision(uow, attempt.revision_id)
             test = find_test_block(revision.content, attempt.block_id)
             show = reviewer or await review_allowed(uow, attempt, test)
+            if self.translations is not None:
+                content = await self.translations.attempt_content(
+                    uow, attempt.step_id, revision.content, lang
+                )
+                test = find_test_block(content, attempt.block_id)
             problem = None if attempt.is_submitted else AttemptNotSubmittedError()
             await uow.commit()
         if problem is not None:

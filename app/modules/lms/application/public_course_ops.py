@@ -23,6 +23,9 @@ from app.modules.lms.application.authoring.remove_course_staff import (
 )
 from app.modules.lms.application.authoring.restore_version import RestoreVersion
 from app.modules.lms.application.authoring.save_step_draft import SaveStepDraft
+from app.modules.lms.application.authoring.update_course_details import (
+    UpdateCourseDetails,
+)
 from app.modules.lms.application.authoring.update_course_settings import (
     UpdateCourseSettings,
 )
@@ -74,6 +77,7 @@ class LmsCourseOpsImpl:
         restore_version: RestoreVersion,
         get_course_settings: GetCourseSettings,
         update_course_settings: UpdateCourseSettings,
+        update_course_details: UpdateCourseDetails,
         list_course_staff: ListCourseStaff,
         add_course_staff: AddCourseStaff,
         remove_course_staff: RemoveCourseStaff,
@@ -92,6 +96,7 @@ class LmsCourseOpsImpl:
         self._restore = restore_version
         self._get_settings = get_course_settings
         self._update_settings = update_course_settings
+        self._update_details = update_course_details
         self._list_staff = list_course_staff
         self._add_staff = add_course_staff
         self._remove_staff = remove_course_staff
@@ -251,15 +256,30 @@ class LmsCourseOpsImpl:
         visibility: str | None,
         cover_file_id: UUID | None,
         clear_cover: bool,
+        language: str | None = None,
+        languages: Sequence[str] | None = None,
     ) -> dict[str, Any]:
-        """Change visibility and/or the cover."""
-        cover = None if clear_cover else (cover_file_id or UNSET)
-        view = await self._update_settings.execute(
-            actor,
-            course_id,
-            visibility=Visibility(visibility) if visibility else None,
-            cover_file_id=cover,
-        )
+        """Change visibility, the cover, the source and translation languages.
+
+        With a language change the result is the settings view (as the settings
+        page shows it); otherwise it is the draft view, as before.
+        """
+        details: dict[str, Any] = {}
+        if language is not None:
+            details["language"] = language
+        if languages is not None:
+            details["languages"] = list(languages)
+        if not details or visibility or cover_file_id or clear_cover:
+            cover = None if clear_cover else (cover_file_id or UNSET)
+            draft = await self._update_settings.execute(
+                actor,
+                course_id,
+                visibility=Visibility(visibility) if visibility else None,
+                cover_file_id=cover,
+            )
+            if not details:
+                return draft.model_dump(mode="json")
+        view = await self._update_details.execute(actor, course_id, details)
         return view.model_dump(mode="json")
 
     async def list_staff(self, actor: Actor, course_id: UUID) -> list[dict[str, Any]]:

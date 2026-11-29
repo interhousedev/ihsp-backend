@@ -43,6 +43,7 @@ from app.modules.lms.ports.authoring.unit_of_work import AuthoringUnitOfWork
 from app.shared.actor import Actor
 from app.shared.clock import Clock
 from app.shared.ids import new_id
+from app.shared.rich_text import markdown_to_html
 
 
 @dataclass(slots=True)
@@ -168,7 +169,7 @@ class ApplyCoursePlan:
         add_briefs: bool,
     ) -> CourseStep:
         brief = step.brief if add_briefs else ""
-        blocks = [{"type": "text", "markdown": brief}] if brief else []
+        blocks = [{"type": "text", "html": markdown_to_html(brief)}] if brief else []
         content = StepContent.model_validate({"title": step.title, "blocks": blocks})
         prepared = await self.writer.prepare_new(content)
         return CourseStep(

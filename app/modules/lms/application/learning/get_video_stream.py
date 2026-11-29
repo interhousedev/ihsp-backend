@@ -100,15 +100,21 @@ class GetVideoCaptions:
     async def execute(
         self, actor: Actor, course_id: UUID, step_id: UUID, block_id: str
     ) -> VideoCaptionsView:
-        """Return the caption tracks of a video block of the live step."""
+        """Return the uploaded caption tracks of an (interactive) video block."""
         blocks = await self.stream.live_blocks(actor, course_id, step_id)
         block = next(
-            (b for b in blocks if b["id"] == block_id and b["type"] == "video"), None
+            (
+                b
+                for b in blocks
+                if b["id"] == block_id and b["type"] in ("video", "interactive_video")
+            ),
+            None,
         )
         files = self.stream.files
         if block is None or files is None:
             raise VideoNotFoundError(params={"block_id": block_id})
-        return await caption_urls(files, block.get("captions") or [])
+        tracks = [t for t in block.get("captions") or [] if t.get("file_id")]
+        return await caption_urls(files, tracks)
 
 
 async def caption_urls(

@@ -40,4 +40,5 @@ def _to_entity(row: StepRevision) -> RevisionData:
         step_id=row.step_id,
         kind=row.kind,
         content=StepContent.model_validate(row.content),
+        file_ids=tuple(row.file_ids or ()),
     )

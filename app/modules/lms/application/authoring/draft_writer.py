@@ -1,10 +1,12 @@
 """Preparing and applying step drafts: server IDs, hashes, file references."""
 
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+from app.modules.lms.application.html_images import image_file_ids
 from app.modules.lms.application.learning.ai_review import (
     reference_file_ids,
     require_reference_access,
@@ -57,9 +59,14 @@ class PreparedContent:
 class StepDraftWriter:
     """Validates step content and writes it to a step's working copy."""
 
-    def __init__(self, files: FilesApi) -> None:
-        """Store the files API used to check references."""
+    def __init__(
+        self,
+        files: FilesApi,
+        exam_params: Callable[[Iterable[object]], Awaitable[None]] | None = None,
+    ) -> None:
+        """Store the files API and the exam template parameter check."""
         self.files = files
+        self.exam_params = exam_params
 
     async def prepare(
         self,
@@ -85,6 +92,16 @@ class StepDraftWriter:
             content.model_dump(mode="json"),
             set(reference_file_ids(step.draft or {})),
         )
+        # Only images already shown as images in the draft were vetted; a file id
+        # recorded through a link or other reference is not, so it is checked here.
+        new_images = image_file_ids(content.blocks) - image_file_ids(
+            (step.draft or {}).get("blocks", [])
+        )
+
+        async def is_staff(owner_id: UUID) -> bool:
+            return await uow.staff.get(step.course_id, owner_id) is not None
+
+        await self.require_image_owners(new_images, is_staff)
         return await self._finish(content, existing)
 
     async def prepare_new(
@@ -98,11 +115,18 @@ class StepDraftWriter:
         await require_reference_access(
             self.files, actor, content.model_dump(mode="json"), set()
         )
+
+        async def is_actor(owner_id: UUID) -> bool:
+            return actor is not None and owner_id == actor.user_id
+
+        await self.require_image_owners(image_file_ids(content.blocks), is_actor)
         return await self._finish(content, set())
 
     async def _finish(
         self, content: StepContent, existing: set[str]
     ) -> PreparedContent:
+        if self.exam_params is not None:
+            await self.exam_params(content.blocks)
         try:
             assigned = assign_ids(content, existing)
         except ValueError as exc:
@@ -136,6 +160,28 @@ class StepDraftWriter:
         ]
         if missing:
             raise FileMissingError(params={"file_ids": missing})
+
+    async def require_image_owners(
+        self, file_ids: set[UUID], allowed: Callable[[UUID], Awaitable[bool]]
+    ) -> None:
+        """Raise ContentInvalidError unless each new text image has an allowed owner.
+
+        A step shows only the images recorded in its ``file_ids``; this is where an
+        image gets in, so a file of someone outside the course staff never does.
+        """
+        if not file_ids:
+            return
+        found = await self.files.get_many(sorted(file_ids))
+        wrong = [
+            str(fid)
+            for fid in sorted(file_ids)
+            if fid in found
+            and (found[fid].confidential or not await allowed(found[fid].owner_id))
+        ]
+        if wrong:
+            raise ContentInvalidError(
+                params={"reason": "image-file", "file_ids": wrong}
+            )
 
     async def require_purpose(
         self, file_ids: list[UUID], purpose: FilePurpose, reason: str

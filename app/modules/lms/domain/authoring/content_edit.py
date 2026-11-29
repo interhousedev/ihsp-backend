@@ -51,6 +51,7 @@ def extract_file_ids(content: dict[str, Any]) -> list[UUID]:
     text = json.dumps(content, ensure_ascii=False)
     found = {UUID(match) for match in FILE_REFERENCE.findall(text)}
     found |= set(video_file_ids(content)) | set(caption_file_ids(content))
+    found |= set(transcript_file_ids(content))
     return sorted(found)
 
 
@@ -71,11 +72,21 @@ def video_file_ids(content: dict[str, Any]) -> list[UUID]:
 
 def caption_file_ids(content: dict[str, Any]) -> list[UUID]:
     """Return the IDs of the WebVTT caption files of video blocks."""
+    return _track_file_ids(content, "captions")
+
+
+def transcript_file_ids(content: dict[str, Any]) -> list[UUID]:
+    """Return the IDs of the uploaded transcripts of interactive videos."""
+    return _track_file_ids(content, "transcripts")
+
+
+def _track_file_ids(content: dict[str, Any], key: str) -> list[UUID]:
+    """Return the file IDs of the caption or transcript entries of video blocks."""
     ids: list[UUID] = []
     for block in content.get("blocks", []):
-        if block.get("type") != "video":
+        if block.get("type") not in VIDEO_TYPES:
             continue
-        for track in block.get("captions") or []:
+        for track in block.get(key) or []:
             try:
                 ids.append(UUID(str(track.get("file_id"))))
             except ValueError:

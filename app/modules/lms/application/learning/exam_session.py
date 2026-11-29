@@ -1,10 +1,10 @@
 """Shared steps of the exam use cases: load a sitting, close it, present it."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 from uuid import UUID
 
 from app.modules.lms.application.learning.audience import AudienceGate
@@ -48,6 +48,9 @@ from app.modules.lms.ports.learning.unit_of_work import LearningUnitOfWork
 from app.shared.actor import Actor
 from app.shared.clock import Clock
 
+if TYPE_CHECKING:
+    from app.modules.lms.application.exam_templates import ExamFrames
+
 T = TypeVar("T")
 
 
@@ -60,6 +63,8 @@ class ExamContext:
     block: ExamBlock
     sitting: ExamSitting | None
     preview: bool = False
+    # The stored block result (the best sitting so far), kept on a worse retake.
+    best: Mapping[str, Any] | None = None
 
     @property
     def key(self) -> str:
@@ -77,19 +82,23 @@ class ExamUseCase:
         clock: Clock,
         completion: StepCompletion,
         gate: AudienceGate,
+        frames: "ExamFrames | None" = None,
     ) -> None:
-        """Store collaborators."""
+        """Store collaborators (``frames`` signs template frame URLs)."""
         self.uow_factory = uow_factory
         self.clock = clock
         self.completion = completion
         self.gate = gate
+        self.frames = frames
 
-    async def run(
+    async def run(  # noqa: C901 - one sitting lifecycle, read top to bottom
         self,
         actor: Actor,
         step_id: UUID,
         block_id: str,
         change: Callable[[ExamContext, datetime], T],
+        *,
+        retake: bool = False,
     ) -> tuple[LearningExamSessionView, T]:
         """Load, close an expired module, apply ``change``, store and present.
 
@@ -110,9 +119,20 @@ class ExamUseCase:
                     raise
                 preview = True
             state = await uow.states.get(actor.user_id, step_id)
+            cards = state.cards if state else {}
             prefix = "preview-" if preview else ""
-            raw = (state.cards if state else {}).get(prefix + session_key(block_id))
+            raw = cards.get(prefix + session_key(block_id))
             sitting = ExamSitting.from_json(raw) if raw else None
+            attempt = sitting.attempt if sitting else 1
+            if retake and sitting is not None and sitting.finished_at is not None:
+                live = _find_exam(
+                    (
+                        await load_revision(uow, context.live_step.revision_id)
+                    ).content.blocks,
+                    block_id,
+                )
+                if sitting.attempt < live.max_attempts:
+                    attempt, sitting = sitting.attempt + 1, None
             revision_id = (
                 UUID(sitting.revision_id) if sitting else context.live_step.revision_id
             )
@@ -120,16 +140,27 @@ class ExamUseCase:
                 (await load_revision(uow, revision_id)).content.blocks, block_id
             )
             exam = ExamContext(actor.user_id, step_id, block, sitting, preview)
+            exam.best = cards.get(result_key(block_id))
             before = _fingerprint(sitting)
             if sitting is not None:
                 close_expired(block, sitting, now)
             outcome = change(exam, now)
             if exam.sitting is not None and not exam.sitting.revision_id:
                 exam.sitting.revision_id = str(revision_id)
+                exam.sitting.attempt = attempt
             changed = before != _fingerprint(exam.sitting)
             await self._settle(uow, exam, now, changed=changed)
             await uow.commit()
-        return session_view(exam, now), outcome
+        view = session_view(exam, now)
+        if self.frames is not None and view.current is not None:
+            view.current.frames = await self.frames.for_module(
+                context.course.id,
+                step_id,
+                revision_id,
+                block,
+                [q.id for q in view.current.questions],
+            )
+        return view, outcome
 
     async def _settle(
         self,
@@ -152,13 +183,16 @@ class ExamUseCase:
             sitting.finished_at = now
             changed = True
         if sitting.finished_at == now and not exam.preview:
-            await uow.states.save_card(
-                exam.user_id,
-                exam.step_id,
-                result_key(exam.block.id),
-                _result_record(exam.block, sitting),
-                now=now,
-            )
+            record = _result_record(exam.block, sitting)
+            best = exam.best
+            if not best or float(best.get("pct", 0)) <= record["pct"]:
+                await uow.states.save_card(
+                    exam.user_id,
+                    exam.step_id,
+                    result_key(exam.block.id),
+                    record,
+                    now=now,
+                )
         if not changed:
             return
         await uow.states.save_card(
@@ -211,18 +245,26 @@ def session_view(exam: ExamContext, now: datetime) -> LearningExamSessionView:
     """Return the sitting as its owner may see it now.
 
     Questions are included only for the open module; correct answers only in
-    the result of a finished sitting.
+    the result of a finished sitting, as far as the exam's ``results`` allows.
     """
     block, sitting = exam.block, exam.sitting
     runs = sitting.runs if sitting else []
     done = sum(1 for run in runs if not run.is_open)
+    attempt = sitting.attempt if sitting else 1
+    left = max(0, block.max_attempts - attempt)
     if sitting is not None and sitting.finished_at is not None:
         return LearningExamSessionView(
             block_id=block.id,
             status="finished",
             server_now=now,
             modules_done=done,
-            result=_result(block, sitting, sitting.finished_at),
+            result=(
+                None
+                if block.results == "none"
+                else _result(block, sitting, sitting.finished_at)
+            ),
+            attempt=attempt,
+            attempts_left=left,
         )
     current = sitting.current if sitting else None
     if current is not None:
@@ -233,6 +275,8 @@ def session_view(exam: ExamContext, now: datetime) -> LearningExamSessionView:
             server_now=now,
             modules_done=done,
             current=_run_view(block, section, module, current),
+            attempt=attempt,
+            attempts_left=left,
         )
     following = next_module(block, runs)
     last_section = runs[-1].section_id if runs else None
@@ -245,6 +289,8 @@ def session_view(exam: ExamContext, now: datetime) -> LearningExamSessionView:
         next_is_new_section=following is not None
         and last_section is not None
         and following[0].id != last_section,
+        attempt=attempt,
+        attempts_left=left,
     )
 
 
@@ -274,12 +320,15 @@ def _ref(
     return LearningExamModuleRefView(**_ref_fields(block, section, module))
 
 
-def _questions(module: ExamModule) -> list[LearningAttemptQuestionView]:
-    """Return the questions of a module without correctness data."""
+def _questions(
+    block: ExamBlock, module: ExamModule, run: ModuleRun
+) -> list[LearningAttemptQuestionView]:
+    """Return the questions of a module run, in its order, without correctness."""
+    variant = variant_of(module, block, run)
     return [
         LearningAttemptQuestionView(**question)
         for question in render_questions(
-            as_test(module), list(variant_of(module).question_ids), {}
+            as_test(module), list(variant.question_ids), variant.option_order
         )
     ]
 
@@ -292,8 +341,9 @@ def _run_view(
         **_ref_fields(block, section, module),
         started_at=run.started_at,
         deadline_at=run.deadline_at,
-        questions=_questions(module),
+        questions=_questions(block, module, run),
         answers=run.answers,
+        reached=run.reached,
     )
 
 
@@ -313,12 +363,16 @@ def _result(
                 late=run.late,
                 score=float(run.score),
                 max_score=float(run.max_score),
-                questions=_questions(module),
+                questions=_questions(block, module, run),
                 answers=run.answers,
-                review=[
-                    LearningReviewItemView(**item)
-                    for item in module_review(module, run)
-                ],
+                review=(
+                    []
+                    if block.results != "full"
+                    else [
+                        LearningReviewItemView(**item)
+                        for item in module_review(block, module, run)
+                    ]
+                ),
             )
         )
     scaling = block.scaling

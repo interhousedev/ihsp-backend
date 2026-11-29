@@ -33,9 +33,14 @@ class GetHiddenTests:
         self.gate = gate
 
     async def execute(
-        self, actor: Actor, course_id: UUID, step_id: UUID, block_id: str
+        self,
+        actor: Actor,
+        course_id: UUID,
+        step_id: UUID,
+        block_id: str,
+        language: str | None = None,
     ) -> LearningHiddenTestsView:
-        """Load the block and return its hidden tests."""
+        """Load the block and return the hidden tests of the chosen language."""
         async with self.uow_factory() as uow:
             context = await require_enrolled(uow, actor, step_id, self.gate)
             if context.course.id != course_id:
@@ -45,7 +50,10 @@ class GetHiddenTests:
             (
                 b
                 for b in revision.content.blocks
-                if isinstance(b, CodeBlock) and b.id == block_id and b.graded
+                if isinstance(b, CodeBlock)
+                and b.id == block_id
+                and b.graded
+                and b.grading == "browser"
             ),
             None,
         )
@@ -54,9 +62,14 @@ class GetHiddenTests:
         return LearningHiddenTestsView(
             tests=[
                 LearningCodeTestView(
-                    id=test.id, name=test.name, code=test.code, hidden=True
+                    id=test.id,
+                    name=test.name,
+                    code=test.code,
+                    stdin=test.stdin,
+                    expected_stdout=test.expected_stdout,
+                    hidden=True,
                 )
-                for test in block.tests
+                for test in block.tests_for(language or block.runtime)
                 if test.hidden
             ]
         )

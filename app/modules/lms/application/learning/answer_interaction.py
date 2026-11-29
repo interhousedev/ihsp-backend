@@ -82,19 +82,25 @@ class AnswerInteraction:
             )
             await self.completion.after_block_result(uow, actor.user_id, step_id, now)
             await uow.commit()
-        correct = {
-            option.id
-            for interaction in block.interactions
-            if interaction.id == interaction_id
-            for option in interaction.options
-            if option.correct
-        }
+        interaction = next(i for i in block.interactions if i.id == interaction_id)
+        answer = LearningInteractionAnswerView(**record["answers"][interaction_id])
+        chosen = set(answer.option_ids)
         return LearningInteractionResultView(
-            answer=LearningInteractionAnswerView(**record["answers"][interaction_id]),
-            correct_option_ids=sorted(correct),
+            answer=answer,
+            correct_option_ids=sorted(o.id for o in interaction.options if o.correct),
             result=LearningBlockResultView(
                 score=float(record["score"]),
                 max_score=float(record["max_score"]),
                 completed=bool(record["completed"]),
             ),
+            feedback=(
+                interaction.feedback_correct
+                if answer.correct
+                else interaction.feedback_incorrect
+            ),
+            option_feedback={
+                o.id: o.feedback
+                for o in interaction.options
+                if o.id in chosen and o.feedback
+            },
         )

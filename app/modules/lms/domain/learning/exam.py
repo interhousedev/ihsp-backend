@@ -22,6 +22,7 @@ Rules:
 * Correct answers and explanations are revealed after the whole exam is finished.
 """
 
+import random
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -62,6 +63,9 @@ class ModuleRun:
     late: bool = False
     score: Decimal = Decimal(0)
     max_score: Decimal = Decimal(0)
+    # Index (in the run's order) of the furthest answered question; with
+    # ``allow_back`` off, earlier questions are locked.
+    reached: int = 0
 
     @property
     def is_open(self) -> bool:
@@ -80,6 +84,7 @@ class ModuleRun:
             "late": self.late,
             "score": str(self.score),
             "max_score": str(self.max_score),
+            "reached": self.reached,
         }
 
     @classmethod
@@ -95,6 +100,7 @@ class ModuleRun:
             late=bool(raw.get("late")),
             score=Decimal(str(raw.get("score", "0"))),
             max_score=Decimal(str(raw.get("max_score", "0"))),
+            reached=int(raw.get("reached") or 0),
         )
 
 
@@ -106,6 +112,8 @@ class ExamSitting:
     started_at: datetime
     runs: list[ModuleRun]
     finished_at: datetime | None = None
+    # 1 for the first sitting; a retake (``max_attempts``) starts the next one.
+    attempt: int = 1
 
     @property
     def current(self) -> ModuleRun | None:
@@ -119,6 +127,7 @@ class ExamSitting:
             "revision_id": self.revision_id,
             "started_at": self.started_at.isoformat(),
             "finished_at": _iso(self.finished_at),
+            "attempt": self.attempt,
             "runs": [run.to_json() for run in self.runs],
         }
 
@@ -129,6 +138,7 @@ class ExamSitting:
             revision_id=str(raw["revision_id"]),
             started_at=datetime.fromisoformat(raw["started_at"]),
             finished_at=_parse(raw.get("finished_at")),
+            attempt=int(raw.get("attempt") or 1),
             runs=[ModuleRun.from_json(item) for item in raw.get("runs") or []],
         )
 
@@ -207,9 +217,11 @@ def accepts_answers(run: ModuleRun, now: datetime) -> bool:
     return run.is_open and now <= run.deadline_at + GRACE
 
 
-def close_run(run: ModuleRun, module: ExamModule, at: datetime, *, late: bool) -> None:
+def close_run(
+    run: ModuleRun, block: ExamBlock, module: ExamModule, at: datetime, *, late: bool
+) -> None:
     """Close a module at ``at`` and grade its saved answers."""
-    grade = grade_attempt(as_test(module), variant_of(module), run.answers)
+    grade = grade_attempt(as_test(module), variant_of(module, block, run), run.answers)
     run.submitted_at = at
     run.late = late
     run.score = grade.score
@@ -221,7 +233,8 @@ def close_expired(block: ExamBlock, sitting: ExamSitting, now: datetime) -> bool
     run = sitting.current
     if run is None or accepts_answers(run, now):
         return False
-    close_run(run, find_module(block, run.module_id)[1], run.deadline_at, late=True)
+    _, module = find_module(block, run.module_id)
+    close_run(run, block, module, run.deadline_at, late=True)
     return True
 
 
@@ -233,12 +246,28 @@ def as_test(module: ExamModule) -> TestBlock:
     return TestBlock(id=module.id, questions=list(module.questions))
 
 
-def variant_of(module: ExamModule) -> Variant:
-    """Return the fixed variant of a module: authored order, no shuffling."""
-    return Variant(
-        question_ids=tuple(question.id for question in module.questions),
-        option_order={},
-    )
+def variant_of(
+    module: ExamModule, block: ExamBlock | None = None, run: ModuleRun | None = None
+) -> Variant:
+    """Return the variant of a module run: authored order unless the exam shuffles.
+
+    The shuffle is seeded by the run (module and start time), so it is the same on
+    every request of the run and needs no storage.
+    """
+    ids = [question.id for question in module.questions]
+    option_order: dict[str, list[str]] = {}
+    if block is not None and run is not None:
+        seed = f"{run.module_id}:{run.started_at.isoformat()}"
+        rng = random.Random(seed)  # noqa: S311 - an order, not a secret
+        if block.shuffle_questions:
+            rng.shuffle(ids)
+        if block.shuffle_options:
+            for question in module.questions:
+                if question.type in ("single", "multiple") and question.options:
+                    order = [option.id for option in question.options]
+                    rng.shuffle(order)
+                    option_order[question.id] = order
+    return Variant(question_ids=tuple(ids), option_order=option_order)
 
 
 def normalize_module_answers(
@@ -248,9 +277,35 @@ def normalize_module_answers(
     return normalize_answers(as_test(module), variant_of(module), raw)
 
 
-def module_review(module: ExamModule, run: ModuleRun) -> list[dict[str, Any]]:
+def merge_answers(
+    block: ExamBlock,
+    module: ExamModule,
+    run: ModuleRun,
+    answers: Mapping[str, Mapping[str, Any]],
+) -> bool:
+    """Merge validated answers into a run; False if they change a locked question.
+
+    Without ``allow_back`` a question is locked once a later one (in the run's
+    order) was answered; resending its unchanged answer is accepted.
+    """
+    clean = normalize_module_answers(module, answers)
+    if not block.allow_back:
+        order = variant_of(module, block, run).question_ids
+        position = {qid: index for index, qid in enumerate(order)}
+        for qid, answer in clean.items():
+            if position[qid] < run.reached and run.answers.get(qid) != answer:
+                return False
+        if clean:
+            run.reached = max(run.reached, *(position[qid] for qid in clean))
+    run.answers = {**run.answers, **clean}
+    return True
+
+
+def module_review(
+    block: ExamBlock, module: ExamModule, run: ModuleRun
+) -> list[dict[str, Any]]:
     """Return the correctness, correct answers and explanations of a module."""
-    variant = variant_of(module)
+    variant = variant_of(module, block, run)
     grade = grade_attempt(as_test(module), variant, run.answers)
     return build_review(as_test(module), variant, grade.correct)
 

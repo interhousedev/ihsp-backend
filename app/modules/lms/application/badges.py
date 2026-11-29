@@ -10,6 +10,7 @@ from datetime import datetime
 from uuid import UUID
 
 from app.modules.lms.application.learning.step_context import load_course, staff_access
+from app.modules.lms.application.media_urls import MEDIA_URL_SECONDS, media_urls
 from app.modules.lms.domain.badges import (
     DESCRIPTION_MAX,
     MAX_BADGES_PER_COURSE,
@@ -27,11 +28,12 @@ from app.modules.lms.domain.badges import (
 )
 from app.modules.lms.domain.learning.access import EDIT, REVIEW
 from app.modules.lms.domain.learning.entities import Enrollment
+from app.modules.lms.domain.learning.landing import publicly_viewable
 from app.modules.lms.domain.learning.live import LiveManifest
 from app.modules.lms.ports.badge_repository import StoredAward, StoredBadge
 from app.modules.lms.ports.learning.unit_of_work import LearningUnitOfWork
 from app.shared.actor import Actor, Role
-from app.shared.base_error import ConflictError, NotFoundError
+from app.shared.base_error import BaseError, ConflictError, NotFoundError
 from app.shared.clock import Clock, to_local
 from app.shared.contracts.files import FilePurpose, FilesApi, FileScope
 
@@ -159,16 +161,13 @@ class UserBadgesView(BaseModel):
 # - - - mapping - - -
 
 
-def _image_url(file_id: UUID | None) -> str | None:
-    return f"/files/{file_id}" if file_id else None
-
-
-def _design_view(design: BadgeDesign) -> BadgeDesignView:
+def _design_view(badge: StoredBadge) -> BadgeDesignView:
+    design = badge.design
     return BadgeDesignView(
         icon=design.icon,
         shape=design.shape,
         color=design.color,
-        image_url=_image_url(design.image_file_id),
+        image_url=media_urls().badge(badge.id, design.image_file_id),
     )
 
 
@@ -177,7 +176,7 @@ def _public(badge: StoredBadge) -> BadgePublicView:
         id=badge.id,
         name=LocalizedText(**badge.design.name),
         description=LocalizedText(**badge.design.description),
-        design=_design_view(badge.design),
+        design=_design_view(badge),
     )
 
 
@@ -187,7 +186,7 @@ def _staff_view(badge: StoredBadge, awarded: int) -> BadgeView:
         course_id=badge.course_id,
         name=LocalizedText(**badge.design.name),
         description=LocalizedText(**badge.design.description),
-        design=_design_view(badge.design),
+        design=_design_view(badge),
         rule=dump_rule(badge.rule),
         awarded_count=awarded,
         created_at=badge.created_at,
@@ -297,6 +296,31 @@ class BadgeService:
             raise BadgeNotFoundError(params={"badge_id": str(badge_id)})
         counts = await uow.badges.award_counts(badge.course_id)
         return _staff_view(badge, counts.get(badge_id, 0))
+
+    async def image_url(self, badge_id: UUID, signature: str | None) -> str:
+        """Presign the badge image for a signed URL or a publicly viewable course.
+
+        The views that show a badge sign its image URL; without a valid signature
+        only the badges of a publicly viewable course load. Otherwise a 404.
+        """
+        missing = BadgeNotFoundError(params={"badge_id": str(badge_id)})
+        async with self.uow_factory() as uow:
+            badge = await uow.badges.get(badge_id)
+            file_id = badge.design.image_file_id if badge else None
+            if badge is None or file_id is None:
+                raise missing
+            allowed = media_urls().valid("badge", badge_id, file_id, signature)
+            if not allowed:
+                course = await uow.courses.get(badge.course_id)
+                allowed = course is not None and publicly_viewable(course)
+        if not allowed:
+            raise missing
+        try:
+            return await self.files.download_url(
+                file_id, inline=True, ttl_seconds=MEDIA_URL_SECONDS
+            )
+        except BaseError as exc:
+            raise missing from exc
 
     async def list_course(self, actor: Actor, course_id: UUID) -> BadgeListView:
         """Return the badges of a course; needs the `review` permission."""

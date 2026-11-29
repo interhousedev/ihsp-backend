@@ -32,6 +32,7 @@ class LearningCourse:
     banner_file_id: UUID | None = None
     accent_color: str | None = None
     language: str = "ru"
+    languages: tuple[str, ...] = ()
     level: str | None = None
     workload_hours_per_week: int | None = None
     duration_weeks: int | None = None
@@ -90,6 +91,7 @@ class RevisionData:
     step_id: UUID
     kind: str
     content: StepContent
+    file_ids: tuple[UUID, ...] = ()
 
 
 @dataclass(slots=True)
