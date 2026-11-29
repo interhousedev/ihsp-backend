@@ -124,3 +124,7 @@ class Course(IdMixin, TimestampMixin, Base):
     link_report: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # The "Ask about this lesson" tutor (lms_0006); teachers turn it off per course.
     tutor_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    # Translation languages besides `language` (lms_0019).
+    languages: Mapped[list[str]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )

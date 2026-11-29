@@ -61,3 +61,5 @@ class Group(IdMixin, TimestampMixin, Base):
         server_default=text("'active'"),
     )
     hidden: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    homeroom: Mapped[str | None] = mapped_column(String(64))
+    students_hidden: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
