@@ -78,10 +78,22 @@ async def test_draft_routes(
     await learning.enroll_in_course.execute(student, course.id)
     empty = await client.get(url)
     assert empty.status_code == 200
-    assert empty.json() == {"source": "", "stdin": "", "files": None}
+    assert empty.json() == {
+        "source": "",
+        "stdin": "",
+        "files": None,
+        "runtime": None,
+        "sources": {},
+    }
     assert "no-store" in empty.headers["cache-control"]
 
-    body = {"source": "print(2)", "stdin": "x", "files": None}
+    body = {
+        "source": "print(2)",
+        "stdin": "x",
+        "files": None,
+        "runtime": None,
+        "sources": {},
+    }
     saved = await client.put(url, json=body)
     assert saved.status_code == 200 and saved.json() == body
     assert (await client.get(url)).json() == body

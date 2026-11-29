@@ -169,6 +169,8 @@ async def test_group_routes(env: Env, api: Api) -> None:
         "unregistered_count": 0,
         "curator": None,
         "head_student": None,
+        "homeroom": None,
+        "students_hidden": False,
     }
     assert patched.json()["curator"] == {
         "id": str(teacher.id),
