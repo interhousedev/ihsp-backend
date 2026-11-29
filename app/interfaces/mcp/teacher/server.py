@@ -8,12 +8,14 @@ from app.interfaces.mcp.teacher import ai_tools
 from app.interfaces.mcp.teacher.tools import (
     assessments_read,
     assessments_write,
+    course_certificates,
     groups,
     homework,
     homework_review,
     journal,
     marks_read,
     marks_write,
+    question_bank,
     schedule,
     workoffs,
 )
@@ -32,6 +34,8 @@ TOOL_MODULES = (
     assessments_read,
     assessments_write,
     workoffs,
+    question_bank,
+    course_certificates,
     upload_file,
     list_notifications,
 )

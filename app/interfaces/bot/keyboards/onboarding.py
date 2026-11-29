@@ -54,7 +54,10 @@ def _nav(i18n: I18nContext, step: str) -> list[Button]:
 def get(i18n: I18nContext, step: str, roles: Iterable[Role], urls: BotUrls) -> Rows:
     """Buttons of one step; every step ends with the navigation row."""
     rows: Rows = []
-    if step == "apps":
+    if step == "welcome" and Role.STUDENT in set(roles):
+        tour = i18n("onboarding-btn-welcome-tour")
+        rows = [[web_app_button(tour, urls.welcome_tour)]]
+    elif step == "apps":
         rows = pairs(
             [web_app_button(i18n(key), url) for key, url in apps_for(roles, urls)]
         )

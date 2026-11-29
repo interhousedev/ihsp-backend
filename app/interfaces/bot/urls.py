@@ -46,6 +46,11 @@ class BotUrls:
         return _join(self.id_app, "register/")
 
     @property
+    def welcome_tour(self) -> str:
+        """The ecosystem welcome tour of the ID app (a mini app page)."""
+        return _join(self.id_app, "welcome/")
+
+    @property
     def connectors(self) -> str:
         """The connectors page, where offered permissions are checked or revoked."""
         return _join(self.id_app, "connectors/")

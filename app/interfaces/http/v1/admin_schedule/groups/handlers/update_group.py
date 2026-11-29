@@ -26,5 +26,7 @@ async def update_group(
         status=body.status,
         name=body.name,
         current_semester=body.current_semester,
+        homeroom=body.homeroom if "homeroom" in sent else UNSET,
+        students_hidden=body.students_hidden,
     )
     return GroupDetailResponse.model_validate(detail)

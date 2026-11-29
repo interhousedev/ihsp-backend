@@ -1,0 +1,6 @@
+{
+  "external-source-folder-unsupported": "Bu Google Drive jildini bu yerda ochib boʻlmaydi. Har bir faylni alohida ulashing yoki fayllarni ochiq GitHub repozitoriyasiga joylang.",
+  "external-source-not-allowed": "Faqat ochiq GitHub repozitoriyalari va ochiq Google Drive yoki Google Docs havolalarini oʻqish mumkin.",
+  "external-source-too-large": "Fayl juda katta. Chegara — {max_bytes} bayt.",
+  "external-source-unavailable": "Faylni oʻqib boʻlmadi. Havola ochiqligini tekshiring va bir daqiqadan keyin qayta urinib koʻring."
+}

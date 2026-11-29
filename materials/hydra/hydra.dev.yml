@@ -166,6 +166,10 @@ webfinger:
       - clubs:write
       - progress:read
       - homework:review
+      - question-bank:read
+      - question-bank:write
+      - certificates:read
+      - certificates:write
       - application:read
       - application:write
       - documents:read
@@ -186,6 +190,10 @@ webfinger:
       - student:clubs:write
       - student:progress:read
       - teacher:homework:review
+      - teacher:question-bank:read
+      - teacher:question-bank:write
+      - teacher:certificates:read
+      - teacher:certificates:write
       - admission:application:read
       - admission:application:write
       - admission:documents:read

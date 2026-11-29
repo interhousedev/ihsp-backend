@@ -15,6 +15,7 @@ from app.modules.admission.domain.project_ideas import (
     HelpType,
     ProjectIdea,
     ProjectRun,
+    SuggestedStudent,
 )
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -68,6 +69,25 @@ class AnalogOut(BaseModel):
         )
 
 
+class SuggestedStudentOut(BaseModel):
+    """A discoverable student who may join the project."""
+
+    user_id: UUID
+    full_name: str
+    group_name: str | None
+    reason: str
+
+    @classmethod
+    def of(cls, s: SuggestedStudent) -> "SuggestedStudentOut":
+        """Project a suggestion."""
+        return cls(
+            user_id=s.user_id,
+            full_name=s.full_name,
+            group_name=s.group_name,
+            reason=s.reason,
+        )
+
+
 class ProjectOut(BaseModel):
     """One suggested project."""
 
@@ -83,6 +103,7 @@ class ProjectOut(BaseModel):
     measure: str = ""
     why_you: str = ""
     weeks: int | None = None
+    suggested_students: list[SuggestedStudentOut] = Field(default_factory=list)
 
     @classmethod
     def of(cls, idea: ProjectIdea) -> "ProjectOut":
@@ -100,6 +121,9 @@ class ProjectOut(BaseModel):
             measure=idea.measure,
             why_you=idea.why_you,
             weeks=idea.weeks,
+            suggested_students=[
+                SuggestedStudentOut.of(s) for s in idea.suggested_students
+            ],
         )
 
 

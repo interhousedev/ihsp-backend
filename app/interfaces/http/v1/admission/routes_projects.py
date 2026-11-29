@@ -32,17 +32,28 @@ async def create_project_ideas(
 
 
 async def list_project_ideas(
-    container: ContainerDep, ctx: AdmissionCtx
+    container: ContainerDep,
+    ctx: AdmissionCtx,
+    accept_language: LocaleHeader = None,
 ) -> ProjectIdeasOut:
     """The newest run and the few before it."""
-    return ProjectIdeasOut.of(await container.admission.project_ideas.overview(ctx))
+    overview = await container.admission.project_ideas.overview(
+        ctx, _locale(accept_language)
+    )
+    return ProjectIdeasOut.of(overview)
 
 
 async def get_project_run(
-    run_id: UUID, container: ContainerDep, ctx: AdmissionCtx
+    run_id: UUID,
+    container: ContainerDep,
+    ctx: AdmissionCtx,
+    accept_language: LocaleHeader = None,
 ) -> ProjectRunOut:
     """One of the caller's own runs."""
-    return ProjectRunOut.of(await container.admission.project_ideas.get(ctx, run_id))
+    run = await container.admission.project_ideas.get(
+        ctx, run_id, _locale(accept_language)
+    )
+    return ProjectRunOut.of(run)
 
 
 async def list_project_helpers(

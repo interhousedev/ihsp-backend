@@ -116,6 +116,15 @@ def _retry_after(exc: BaseError) -> str:
     return str(max(1, math.ceil(retry)) if retry else EMIS_RETRY_AFTER)
 
 
+def _retry_after_header(exc: BaseError) -> str | None:
+    """Retry-After for EMIS outages and for 429/503 errors carrying a wait."""
+    if exc.code.startswith("emis/") and exc.status >= 500:
+        return _retry_after(exc)
+    if exc.status in (429, 503) and exc.params.get("retry_after"):
+        return str(max(1, math.ceil(exc.params["retry_after"])))
+    return None
+
+
 def install_error_handlers(app: FastAPI) -> None:
     """Register handlers for domain errors, HTTP errors, validation and crashes."""
 
@@ -127,8 +136,9 @@ def install_error_handlers(app: FastAPI) -> None:
             body["error_id"] = str(new_id())
         _log_domain_error(request, exc, body.get("error_id"))
         response = problem_response(exc.status, body)
-        if exc.code.startswith("emis/") and exc.status >= 500:
-            response.headers["Retry-After"] = _retry_after(exc)
+        retry_after = _retry_after_header(exc)
+        if retry_after is not None:
+            response.headers["Retry-After"] = retry_after
         return response
 
     @app.exception_handler(StarletteHTTPException)

@@ -1,0 +1,6 @@
+{
+  "external-source-folder-unsupported": "This Google Drive folder cannot be opened here. Share each file separately or put the files in a public GitHub repository.",
+  "external-source-not-allowed": "Only public GitHub repositories and public Google Drive or Google Docs links can be read.",
+  "external-source-too-large": "The file is too large to read. The limit is {max_bytes} bytes.",
+  "external-source-unavailable": "The file could not be read. Check that the link is public and try again in a minute."
+}

@@ -10,7 +10,7 @@ from app.interfaces.http.v1.lms_learning.schemas import LearningSaveAnswersBody
 from app.modules.lms.application.learning.views import LearningAttemptView
 from app.shared.actor import Actor
 
-from fastapi import Depends, Response
+from fastapi import Depends, Query, Response
 
 
 async def save_answers(
@@ -19,6 +19,7 @@ async def save_answers(
     response: Response,
     actor: Annotated[Actor, Depends(get_actor)],
     container: Annotated[Container, Depends(get_container)],
+    lang: Annotated[str | None, Query(max_length=8)] = None,
 ) -> LearningAttemptView:
     """Merge the answers into the attempt."""
     response.headers["Cache-Control"] = PRIVATE_NO_STORE
@@ -27,6 +28,6 @@ async def save_answers(
         for question_id, answer in body.answers.items()
     }
     view: LearningAttemptView = await container.lms.learning.save_answers.execute(
-        actor, attempt_id, answers
+        actor, attempt_id, answers, lang
     )
     return view

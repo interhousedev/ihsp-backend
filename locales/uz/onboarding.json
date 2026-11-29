@@ -12,5 +12,7 @@
   "onboarding-app-staff": "Oʼqituvchilarga",
   "onboarding-app-lms": "Kurslar",
   "onboarding-app-library": "Kutubxona",
-  "onboarding-app-admin": "Boshqaruv"
+  "onboarding-app-admin": "Boshqaruv",
+  "onboarding-welcome-tour": "<b>Sizni nimalar kutmoqda</b>\n• Mening maktabim: dars jadvali, baholar va davomat, uy vazifalari, reyting, guruhlar, profil\n• Kurslar: onlayn kurslar va darslar\n• Kutubxona: kitoblar va oʻqish roʻyxatlari\n• Takrorlash uchun kartochkalar va daftarlar\n• Assistent — shu yerda va saytda\nQisqacha tanishish uchun sayohatni oching.",
+  "onboarding-btn-welcome-tour": "Tanishuvni ochish"
 }

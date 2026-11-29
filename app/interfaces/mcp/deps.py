@@ -12,6 +12,7 @@ from app.interfaces.mcp.ports import (
     McpFilesApi,
     McpScopeOverlayPort,
 )
+from app.modules.lms.ports.mcp_idempotency import McpIdempotency
 from app.settings import Settings
 from app.shared.clock import Clock
 from app.shared.contracts.academic import (
@@ -21,6 +22,7 @@ from app.shared.contracts.academic import (
 )
 from app.shared.contracts.ai import AdminToolBackend
 from app.shared.contracts.auth import AccessTokenVerifier, ConnectorTokenVerifier
+from app.shared.contracts.external_sources import ExternalSourceReader
 from app.shared.contracts.flashcards import FlashcardsApi
 from app.shared.contracts.legal import ConsentGate
 from app.shared.contracts.links import LinksApi
@@ -96,6 +98,22 @@ class McpDeps:
     activities: Any | None = None
     # LibraryServices, for /mcp/library and /mcp/librarian; None: not built here.
     library: Any | None = None
+    # Reads public GitHub and Google Drive links; None: not built here.
+    external_sources: ExternalSourceReader | None = None
+    # Durable idempotency keys of the LMS authoring tools; None: keys refused.
+    lms_idempotency: McpIdempotency | None = None
+    # AuthoringServices (get/save/review_translations); None: no translation tools.
+    lms_translations: Any | None = None
+    # StartTranslationDraft (AI drafts of translations); None: not built here.
+    lms_translation_draft: Any | None = None
+    # BadgeService (course badges); None: no badge tools.
+    lms_badges: Any | None = None
+    # BadgeAuthoringServices (templates, AI draft); None: no badge drafting.
+    lms_badge_authoring: Any | None = None
+    # QuestionBankService (teacher question bank); None: no bank tools.
+    question_bank: Any | None = None
+    # CourseCertificates (course certificate design and issue); None: no tools.
+    course_certificates: Any | None = None
 
     def t(self, key: str, **params: Any) -> str:  # noqa: ANN401 - i18n params
         """Translate a message key into the language of tool errors."""
@@ -174,6 +192,22 @@ def deps_from_container(
         learning_tools=getattr(container, "mcp_learning_tools", None),
         library=getattr(container, "library", None),
         activities=getattr(container, "activities", None),
+        external_sources=getattr(container, "external_sources", None),
+        lms_idempotency=getattr(container, "lms_mcp_idempotency", None),
+        lms_translations=getattr(getattr(container, "lms", None), "authoring", None),
+        lms_translation_draft=getattr(
+            getattr(container, "lms_lesson_ai", None), "start_translation_draft", None
+        ),
+        lms_badges=getattr(getattr(container, "lms", None), "badges", None),
+        lms_badge_authoring=getattr(
+            getattr(getattr(container, "lms", None), "learning", None),
+            "badge_authoring",
+            None,
+        ),
+        question_bank=getattr(
+            getattr(container, "notebooks", None), "question_bank", None
+        ),
+        course_certificates=getattr(container, "course_certificates", None),
     )
 
 

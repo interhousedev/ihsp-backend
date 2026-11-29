@@ -37,11 +37,16 @@ async def start_exam_module(
     response: Response,
     actor: Annotated[Actor, Depends(get_actor)],
     container: Annotated[Container, Depends(get_container)],
+    retake: bool = False,
 ) -> LearningExamSessionView:
-    """Begin the next module (or return the open one) with its questions."""
+    """Begin the next module (or return the open one) with its questions.
+
+    ``retake=true`` on a finished sitting starts a new attempt when the exam's
+    ``max_attempts`` allows one; otherwise the finished sitting is returned.
+    """
     response.headers["Cache-Control"] = PRIVATE_NO_STORE
     view: LearningExamSessionView = await container.lms.learning.exam_start.execute(
-        actor, step_id, block_id
+        actor, step_id, block_id, retake=retake
     )
     return view
 

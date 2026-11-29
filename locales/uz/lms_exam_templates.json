@@ -1,0 +1,5 @@
+{
+  "lms-exam-template-not-found": "Bu imtihon turi va qurilma uchun shablon yoʻq.",
+  "lms-exam-template-invalid": "Imtihon shablonini saqlab boʻlmaydi: sintaksis, hajm va parametrlarni tekshiring.",
+  "lms-exam-params-invalid": "Parametrlar imtihon shabloniga mos kelmaydi."
+}

@@ -46,12 +46,6 @@ class TurnBody(BaseModel):
     message: str = Field(min_length=1, max_length=MESSAGE_MAX)
 
 
-class ExplainBody(BaseModel):
-    """The answer the learner wants explained."""
-
-    answer: str = Field(min_length=1, max_length=MESSAGE_MAX)
-
-
 class CloseBody(BaseModel):
     """How the session ended."""
 
@@ -194,27 +188,6 @@ async def coach_hint(
     response.headers["Cache-Control"] = PRIVATE_NO_STORE
     try:
         return await container.lms.learning.coach_reply.hint(actor, session_id)
-    except LookupError as error:
-        raise NotFoundError(params={"session_id": str(session_id)}) from error
-
-
-@router.post(
-    "/coach/sessions/{session_id}/explain-mistake",
-    operation_id="lms_coach_explain_mistake",
-)
-async def coach_explain_mistake(
-    session_id: UUID,
-    body: ExplainBody,
-    response: Response,
-    actor: ActorDep,
-    container: ContainerDep,
-) -> CoachReplyView:
-    """Explain what is wrong in an answer without giving the solution."""
-    response.headers["Cache-Control"] = PRIVATE_NO_STORE
-    try:
-        return await container.lms.learning.coach_reply.explain_mistake(
-            actor, session_id, body.answer
-        )
     except LookupError as error:
         raise NotFoundError(params={"session_id": str(session_id)}) from error
 
