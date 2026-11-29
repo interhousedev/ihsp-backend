@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-11-29
+
+Migrations `identity_0021` and `library_0007` run forward only. Hydra lists the new library and librarian scopes; the deploy ships the updated `hydra.prod.yml`.
+
+### Added
+
+- Library MCP server `/mcp/library` for every signed-in person: search by words and by meaning, book details, page text, search inside a book, page images, suggestions (names only or with files), reading lists, shelf and progress.
+- Librarian MCP server `/mcp/librarian` for librarians and administrators: books and files, reading lists, collections, topics, subjects, moderation, UniLibrary, statistics and reindexing.
+- Library search by meaning: books and their page text are embedded (`library_0007` item chunks, daily backfill at 04:50); page images are rendered on demand and cached.
+
+### Known issues
+
+- Newly published books join search by meaning after the nightly backfill or a librarian reindex.
+
 ## [1.17.0] - 2026-11-28
 
 Migrations `academic_0020`, `activities_0005`, `admission_0071`, `files_0006`, `identity_0020`, `lms_0015` and `notify_0025` run forward only.

@@ -942,6 +942,7 @@ class _Assembler:
             files=c.files.public,
             academic=LibraryAcademicAdapter(c.academic.schedule, c.clock),
             lessons=LibraryLessonsAdapter(c.academic.schedule.queries, c.clock),
+            embeddings=lambda: self.embedding_index,
         )
         c.ai.bindings.library_search = LibraryPlatformSearch(
             c.library.catalogue.list_items

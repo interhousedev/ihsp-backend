@@ -43,6 +43,8 @@ class McpConnector(IdMixin, TimestampMixin, Base):
             "teacher",
             "app",
             "admission",
+            "library",
+            "librarian",
             name="server",
             native_enum=False,
             create_constraint=True,

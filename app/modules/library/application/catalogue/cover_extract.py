@@ -74,6 +74,25 @@ def _pdf_cover(data: bytes) -> tuple[bytes, str] | None:
         document.close()
 
 
+def render_pdf_page(
+    data: bytes, page: int, width: int
+) -> tuple[int, tuple[bytes, int, int] | None]:
+    """`(page count, (PNG bytes, width, height))` of a 1-based page, None if absent."""
+    document = pypdfium2.PdfDocument(data)
+    try:
+        count = len(document)
+        if not 1 <= page <= count:
+            return count, None
+        source = document[page - 1]
+        scale = width / max(source.get_width(), 1.0)
+        image = source.render(scale=scale).to_pil().convert("RGB")
+        out = io.BytesIO()
+        image.save(out, format="PNG", optimize=True)
+        return count, (out.getvalue(), image.width, image.height)
+    finally:
+        document.close()
+
+
 def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 

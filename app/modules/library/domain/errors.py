@@ -193,3 +193,17 @@ class ExternalUnavailableError(BaseError):
     code = "library/external-unavailable"
     status = 503
     message_key = "library-external-unavailable"
+
+
+class PageRenderUnsupportedError(ValidationFailedError):
+    """The file is not a PDF, so it has no pages to render as an image."""
+
+    code = "library/page-render-unsupported"
+    message_key = "library-page-render-unsupported"
+
+
+class PageOutOfRangeError(ValidationFailedError):
+    """The requested page is not in the file."""
+
+    code = "library/page-out-of-range"
+    message_key = "library-page-out-of-range"

@@ -4,7 +4,12 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.shared.actor import Role
-from app.shared.contracts.auth import AUDIENCE_MCP_ADMISSION, AUDIENCE_MCP_APP
+from app.shared.contracts.auth import (
+    AUDIENCE_MCP_ADMISSION,
+    AUDIENCE_MCP_APP,
+    AUDIENCE_MCP_LIBRARIAN,
+    AUDIENCE_MCP_LIBRARY,
+)
 from app.shared.lms_scopes import (
     COURSES_DELETE,
     COURSES_READ,
@@ -16,6 +21,8 @@ from app.shared.mcp_scopes import (
     ADMISSION_APPLICANT_ROLES,
     ADMISSION_ROLES,
     APP_SOURCES,
+    LIBRARIAN_ROLES,
+    LIBRARY_ROLES,
     SCOPE_CATALOG,
     ScopeInfo,
     scopes_for_roles,
@@ -23,7 +30,9 @@ from app.shared.mcp_scopes import (
 
 __all__ = ["SCOPE_CATALOG", "ScopeInfo", "scopes_for_roles"]
 
-Server = Literal["student", "lms", "admin", "teacher", "app", "admission"]
+Server = Literal[
+    "student", "lms", "admin", "teacher", "app", "admission", "library", "librarian"
+]
 SERVERS: tuple[Server, ...] = (
     "student",
     "lms",
@@ -31,6 +40,8 @@ SERVERS: tuple[Server, ...] = (
     "teacher",
     "app",
     "admission",
+    "library",
+    "librarian",
 )
 
 # Roles that may connect to a server. For "lms" the real check (edit permission
@@ -45,6 +56,9 @@ ALLOWED_SERVER_ROLES: dict[str, frozenset[Role]] = {
     "teacher": frozenset({Role.TEACHER}),
     # Applicants (students) and admission staff; each scope narrows it further.
     "admission": ADMISSION_ROLES,
+    # Every signed-in person reads; librarians and administrators manage.
+    "library": LIBRARY_ROLES,
+    "librarian": LIBRARIAN_ROLES,
 }
 # "app" serves the tools of its sources: any of their roles may connect.
 ALLOWED_SERVER_ROLES["app"] = frozenset().union(
@@ -58,6 +72,8 @@ AUDIENCE_BY_SERVER: dict[str, str] = {
     "teacher": "mcp-teacher",
     "app": AUDIENCE_MCP_APP,
     "admission": AUDIENCE_MCP_ADMISSION,
+    "library": AUDIENCE_MCP_LIBRARY,
+    "librarian": AUDIENCE_MCP_LIBRARIAN,
 }
 
 
@@ -118,6 +134,16 @@ PRESETS: dict[str, tuple[Preset, ...]] = {
                 if info.roles & ADMISSION_APPLICANT_ROLES
             ),
         ),
+    ),
+    "library": (
+        Preset("reader", tuple(info.scope for info in SCOPE_CATALOG["library"])),
+    ),
+    "librarian": (
+        Preset(
+            "read",
+            tuple(info.scope for info in SCOPE_CATALOG["librarian"] if not info.write),
+        ),
+        Preset("full", tuple(info.scope for info in SCOPE_CATALOG["librarian"])),
     ),
 }
 # The presets of "app" are those of its sources, their scopes namespaced.

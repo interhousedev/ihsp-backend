@@ -147,6 +147,8 @@ async def test_build_mcp_apps_returns_the_six_servers_with_lifespans(
         "/mcp/teacher",
         "/mcp/app",
         "/mcp/admission",
+        "/mcp/library",
+        "/mcp/librarian",
     ]
     for _, app, lifespan in apps:
         assert callable(app)

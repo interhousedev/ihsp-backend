@@ -33,6 +33,7 @@ from app.modules.library.infrastructure.orm.reader import (
     ReadingProgress,
     ShelfEntry,
 )
+from app.modules.library.infrastructure.orm.semantic import ItemChunk
 from app.modules.library.infrastructure.orm.taxonomy import (
     Collection,
     CollectionItem,
@@ -58,6 +59,7 @@ __all__ = [
     "Item",
     "ItemAuthor",
     "ItemEvent",
+    "ItemChunk",
     "ItemFile",
     "ItemPage",
     "ItemReport",

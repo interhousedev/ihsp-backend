@@ -92,6 +92,7 @@ CRON_JOBS: tuple[CronJob, ...] = (
     CronJob("library.rollup_stats", "10 2 * * *"),
     CronJob("library.purge", "10 4 * * *"),
     CronJob("library.rights_review", "40 4 * * *"),
+    CronJob("library.backfill_semantic_index", "50 4 * * *"),
     CronJob("library.remind_queue", "30 7 * * *"),
     CronJob("faces.purge_old", "35 4 * * *"),
     CronJob("privacy.cleanup_exports", "25 * * * *"),

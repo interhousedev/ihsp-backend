@@ -16,6 +16,8 @@ from app.interfaces.mcp.constants import (
 from app.interfaces.mcp.deps import McpDeps
 from app.interfaces.mcp.factory import make_toolkit
 from app.interfaces.mcp.guard import ToolRule
+from app.interfaces.mcp.librarian.tools import TOOL_MODULES as LIBRARIAN_MODULES
+from app.interfaces.mcp.library.tools import TOOL_MODULES as LIBRARY_MODULES
 from app.interfaces.mcp.lms.server import TOOL_MODULES as LMS_MODULES
 from app.interfaces.mcp.student.server import TOOL_MODULES as STUDENT_MODULES
 from app.interfaces.mcp.teacher.server import TOOL_MODULES as TEACHER_MODULES
@@ -33,6 +35,8 @@ MODULES: dict[ServerName, tuple[ModuleType, ...]] = {
     "lms": LMS_MODULES,
     "admin": ADMIN_MODULES,
     "teacher": TEACHER_MODULES,
+    "library": LIBRARY_MODULES,
+    "librarian": LIBRARIAN_MODULES,
     "admission": (
         *ADMISSION_MODULES,
         cast(ModuleType, SimpleNamespace(register=admission_staff.register_staff)),

@@ -22,7 +22,17 @@ async def list_activity(
     user_id: UUID | None = None,
     connector_id: UUID | None = None,
     server: (
-        Literal["student", "lms", "admin", "teacher", "app", "admission"] | None
+        Literal[
+            "student",
+            "lms",
+            "admin",
+            "teacher",
+            "app",
+            "admission",
+            "library",
+            "librarian",
+        ]
+        | None
     ) = None,
     tool: Annotated[str | None, Query(max_length=100)] = None,
     outcome: McpOutcome | None = None,

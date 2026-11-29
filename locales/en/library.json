@@ -10,6 +10,8 @@
   "library-rights-incomplete": "The book cannot be published: the rights basis is incomplete.",
   "library-visibility-conflict": "This visibility is not allowed for the rights class of the item.",
   "library-text-unavailable": "This item has no extracted text yet (a scan, or still processing).",
+  "library-page-render-unsupported": "This file has no pages to render (only PDF files can be shown as an image).",
+  "library-page-out-of-range": "This page does not exist in the file.",
   "library-list-too-long": "A reading list can have at most {max} entries.",
   "library-own-item": "You cannot approve your own upload. Another librarian must do it.",
   "library-not-editable": "The item cannot be edited in its current state.",

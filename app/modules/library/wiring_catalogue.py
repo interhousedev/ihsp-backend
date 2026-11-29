@@ -31,10 +31,14 @@ from app.modules.library.application.catalogue.public_pages import (
     GetPublicItemPage,
     ListSitemap,
 )
+from app.modules.library.application.catalogue.render_page import RenderItemPage
 from app.modules.library.application.catalogue.search_item_text import SearchItemText
 from app.modules.library.application.catalogue.search_labels import (
     SearchAuthors,
     SearchTags,
+)
+from app.modules.library.infrastructure.redis_page_render_cache import (
+    RedisPageRenderCache,
 )
 from app.modules.library.wiring_core import LibraryCore
 
@@ -47,6 +51,7 @@ class CatalogueServices:
     get_item: GetItem
     get_file_url: GetFileUrl
     get_item_text: GetItemText
+    render_page: RenderItemPage
     list_subjects: ListSubjects
     search_authors: SearchAuthors
     search_tags: SearchTags
@@ -102,6 +107,12 @@ def build_catalogue(core: LibraryCore) -> CatalogueServices:
         ),
         get_item_text=GetItemText(
             uow_factory=uow_factory, files=core.files, settings=core.settings
+        ),
+        render_page=RenderItemPage(
+            uow_factory=uow_factory,
+            files=core.files,
+            cache=RedisPageRenderCache(core.deps.redis),
+            settings=core.settings,
         ),
         list_subjects=ListSubjects(
             uow_factory=uow_factory, identity=core.identity, settings=core.settings
