@@ -212,7 +212,7 @@ async def test_a_version_conflict_with_a_person_is_retried_once_on_the_new_draft
 
     final = await original(owner, step_id)
     assert calls["n"] == 2
-    assert [b.markdown for b in final.content.blocks] == ["by a person", "by ai"]
+    assert [b.html for b in final.content.blocks] == ["by a person", "by ai"]
 
 
 async def test_queries_return_json_compatible_dicts(
@@ -274,17 +274,17 @@ async def test_attempts_query_needs_review_and_reads_the_attempts_table(
         await services.queries.attempts(course.id, course.team.tester)
 
 
-def test_the_mcp_contract_has_no_edit_delete_or_publish_methods(
+def test_the_mcp_contract_edits_drafts_but_has_no_publish_methods(
     services: AuthoringServices,
 ) -> None:
-    """MCP-6: course CRUD on drafts is there, but nothing publishes or approves."""
+    """MCP-6: draft CRUD and block edits are there, but nothing publishes."""
     names = {n for n in dir(services.draft_commands) if not n.startswith("_")}
 
     assert names == {
         *("create_course", "update_course", "delete_course"),
         *("create_section", "update_module", "delete_module"),
         *("create_step", "update_step", "delete_step"),
-        *("add_block", "add_question"),
+        *("add_block", "add_question", "apply_block_ops"),
     }
     assert not [n for n in names if "publish" in n or "approve" in n]
 
@@ -329,7 +329,7 @@ async def test_mcp_tools_send_empty_ids_for_new_things_and_the_server_assigns_th
     first = await services.draft_commands.add_block(owner, step, quiz, via_mcp=True)
     await services.draft_commands.add_block(owner, step, cards, via_mcp=True)
     await services.draft_commands.add_block(
-        owner, step, {"id": "", "type": "text", "markdown": "x"}, via_mcp=True
+        owner, step, {"id": "", "type": "text", "html": "x"}, via_mcp=True
     )
     await services.draft_commands.add_question(
         owner,

@@ -229,7 +229,7 @@ async def test_an_id_the_server_never_issued_is_replaced(
     step = await services.create_step.execute(
         owner, course.id, section_id=section.id, title="Intro"
     )
-    content = content_of("Intro", {"id": "mine", "type": "text", "markdown": "x"})
+    content = content_of("Intro", {"id": "mine", "type": "text", "html": "x"})
 
     saved = await services.save_step_draft.execute(
         owner, step.step_id, content, step.lock_version
@@ -251,8 +251,8 @@ async def test_duplicate_ids_inside_one_content_are_rejected(
     known = saved.content.blocks[0].id
     duplicated = content_of(
         "Intro",
-        {"id": known, "type": "text", "markdown": "A"},
-        {"id": known, "type": "text", "markdown": "B"},
+        {"id": known, "type": "text", "html": "A"},
+        {"id": known, "type": "text", "html": "B"},
     )
 
     with pytest.raises(ContentInvalidError):
@@ -273,9 +273,7 @@ async def test_an_id_from_an_old_revision_stays_valid_after_it_left_the_draft(
     restored = await services.save_step_draft.execute(
         owner,
         seeded.step_a.step_id,
-        content_of(
-            "Step A", {"id": published_block_id, "type": "text", "markdown": "A1"}
-        ),
+        content_of("Step A", {"id": published_block_id, "type": "text", "html": "A1"}),
         emptied.lock_version,
     )
 
@@ -303,10 +301,10 @@ async def test_step_save_with_a_stale_lock_version_conflicts_and_shows_theirs(
 
     theirs = caught.value.params["theirs"]
     assert theirs["lock_version"] == mine.lock_version
-    assert theirs["content"]["blocks"][0]["markdown"] == "Mine"
+    assert theirs["content"]["blocks"][0]["html"] == "Mine"
     assert theirs["updated_by"]["id"] == str(owner.user_id)
     unchanged = await services.get_step_draft.execute(owner, step.step_id)
-    assert unchanged.content.blocks[0].markdown == "Mine"
+    assert unchanged.content.blocks[0].html == "Mine"
 
 
 async def test_saving_unchanged_content_writes_nothing(
@@ -458,14 +456,14 @@ async def test_continuous_autosaves_update_one_draft_in_place(
             saved.lock_version,
         )
 
-    assert saved.content.blocks[0].markdown == "typing 4"
+    assert saved.content.blocks[0].html == "typing 4"
     assert saved.lock_version == step.lock_version + 5
     pending = await services.get_pending_changes.execute(owner, course.id)
     assert [s.step_id for s in pending.steps] == [step.step_id]
     history = await services.list_step_history.execute(owner, step.step_id)
     assert history == []
     row = await step_row(sessionmaker_in_tx, step.step_id)
-    assert row.draft["blocks"][0]["markdown"] == "typing 4"
+    assert row.draft["blocks"][0]["html"] == "typing 4"
 
 
 async def test_autosave_after_a_publish_keeps_one_pending_change(

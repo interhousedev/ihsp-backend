@@ -332,3 +332,63 @@ async def test_staff_crud_is_gated_and_audited() -> None:
         "project_helper.edited",
         "project_helper.deleted",
     ]
+
+
+class _Discovery:
+    def __init__(self, *found: Any) -> None:
+        self.found = found
+        self.excluded: UUID | None = None
+
+    async def candidates(self, exclude: UUID) -> list[Any]:
+        self.excluded = exclude
+        return list(self.found)
+
+
+def _student(name: str, interests: str, *certs: str) -> Any:
+    from app.shared.contracts.profile_privacy import DiscoverableStudent
+
+    return DiscoverableStudent(new_id(), name, "10-A", interests, tuple(certs))
+
+
+def test_suggest_students_filters_and_orders_deterministically() -> None:
+    from app.modules.admission.domain.project_ideas import (
+        SUGGESTED_MAX,
+        suggest_students,
+    )
+
+    viewer = new_id()
+    me = _student("Me", "robot club")
+    me = type(me)(viewer, me.full_name, me.group_name, me.interests, me.certificates)
+    best = _student("Zed", "robot arm design", "Robot olympiad")
+    tied_b = _student("Bob", "robot")
+    tied_a = _student("Ann", "robot")
+    none = _student("Nope", "football")
+    many = [_student(f"S{i}", "robot") for i in range(10)]
+    got = suggest_students(
+        "Robot arm",
+        "A robot that moves.",
+        [me, none, tied_b, best, tied_a, *many],
+        viewer,
+        lambda terms: ",".join(terms),
+    )
+    assert [s.full_name for s in got][:3] == ["Zed", "Ann", "Bob"]
+    assert len(got) == SUGGESTED_MAX
+    assert viewer not in {s.user_id for s in got}
+    assert got[0].reason == "arm,robot"
+
+
+async def test_overview_attaches_students_in_the_request_locale() -> None:
+    w = World({"projects": [_idea("Robot club")]})
+    runs = _Runs()
+    ctx = await w.ctx()
+    other = _student("Ann", "robot building")
+    discovery = _Discovery(other)
+    svc = _service(w, runs, _Search())
+    svc._discovery = discovery  # type: ignore[assignment]
+    svc._reason_of = lambda locale, terms: f"{locale}:{terms}"
+    await svc.generate(ctx, BRIEF, "en")
+    overview = await svc.overview(ctx, "ru")
+    assert overview.latest is not None
+    got = overview.latest.projects[0].suggested_students
+    assert [(s.user_id, s.reason) for s in got] == [(other.user_id, "ru:robot")]
+    assert discovery.excluded == STUDENT

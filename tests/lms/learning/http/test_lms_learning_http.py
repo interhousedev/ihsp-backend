@@ -202,7 +202,7 @@ async def test_a_step_is_read_and_marked_viewed(
         "revision_id": str(course.step("text").revision_id),
         "title": "Reading",
         "blocks": [
-            {"id": "text", "type": "text", "markdown": "Read this.", "passed": False}
+            {"id": "text", "type": "text", "html": "Read this.", "passed": False}
         ],
         "completed": False,
         "preview": False,

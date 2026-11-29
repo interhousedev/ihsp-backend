@@ -31,6 +31,8 @@ QUESTION = {
     "prompt": "2+2?",
     "options": [{"text": "4", "correct": True}, {"text": "5"}],
 }
+TRANSLATION_KEY = {"entity_kind": "course", "entity_id": COURSE, "field_path": "title"}
+TRANSLATION = {**TRANSLATION_KEY, "text": "Algebra"}
 
 # tool -> (scope of MCP-8, minimal valid arguments)
 STUDENT_TOOLS: dict[str, tuple[str, dict[str, Any]]] = {
@@ -69,6 +71,10 @@ LMS_TOOLS: dict[str, tuple[str, dict[str, Any]]] = {
     "list_pending_changes": ("lms.courses.read", {"course_id": COURSE}),
     "list_versions": ("lms.courses.read", {"course_id": COURSE}),
     "list_attempts": ("lms.courses.read", {"course_id": COURSE}),
+    "read_external_source": (
+        "lms.courses.read",
+        {"url": "https://github.com/o/r"},
+    ),
     "create_course": ("lms.courses.write", {"title": "t"}),
     "update_course": ("lms.courses.write", {"course_id": COURSE, "title": "t"}),
     "delete_course": ("lms.courses.delete", {"course_id": COURSE}),
@@ -87,7 +93,7 @@ LMS_TOOLS: dict[str, tuple[str, dict[str, Any]]] = {
     "delete_step": ("lms.modules.write", {"step_id": STEP}),
     "add_block": (
         "lms.modules.write",
-        {"step_id": STEP, "block": {"type": "text", "markdown": "m"}},
+        {"step_id": STEP, "block": {"type": "text", "html": "<p>m</p>"}},
     ),
     "list_block_types": ("lms.courses.read", {}),
     "add_question": (
@@ -115,10 +121,14 @@ LMS_TOOLS: dict[str, tuple[str, dict[str, Any]]] = {
         {
             "step_id": STEP,
             "block_id": "b",
-            "block": {"type": "text", "markdown": "m"},
+            "block": {"type": "text", "html": "<p>m</p>"},
         },
     ),
     "delete_block": ("lms.modules.write", {"step_id": STEP, "block_id": "b"}),
+    "update_blocks": (
+        "lms.modules.write",
+        {"step_id": STEP, "ops": [{"op": "delete", "block_id": "b"}]},
+    ),
     "update_question": (
         "lms.modules.write",
         {"step_id": STEP, "block_id": "b", "question_id": "q", "question": QUESTION},
@@ -157,6 +167,69 @@ LMS_TOOLS: dict[str, tuple[str, dict[str, Any]]] = {
     "list_students": ("lms.courses.read", {"course_id": COURSE}),
     "course_progress": ("lms.courses.read", {"course_id": COURSE}),
     "get_attempt": ("lms.courses.read", {"attempt_id": ID}),
+    "upload_asset": (
+        "lms.modules.write",
+        {"course_id": COURSE, "kind": "image", "url": "https://example.com/a.png"},
+    ),
+    "set_code_tests": (
+        "lms.modules.write",
+        {"step_id": STEP, "block_id": "b", "tests": []},
+    ),
+    "set_video_checkpoints": (
+        "lms.modules.write",
+        {"step_id": STEP, "block_id": "b", "interactions": []},
+    ),
+    "delete_section": (
+        "lms.modules.write",
+        {"course_id": COURSE, "section_id": "s"},
+    ),
+    "add_question_blocks_from_bank": (
+        "lms.modules.write",
+        {
+            "course_id": COURSE,
+            "step_id": STEP,
+            "questions": [{"question": "q", "answer": "a"}],
+        },
+    ),
+    "list_badge_templates": ("lms.courses.read", {}),
+    "list_course_badges": ("lms.courses.read", {"course_id": COURSE}),
+    "draft_course_badge": ("lms.courses.write", {"course_id": COURSE, "prompt": "p"}),
+    "delete_course_badge": (
+        "lms.courses.write",
+        {"course_id": COURSE, "badge_id": ID},
+    ),
+    "get_translations": ("lms.courses.read", {"course_id": COURSE, "lang": "uz"}),
+    "save_translations": (
+        "lms.courses.write",
+        {"course_id": COURSE, "lang": "uz", "items": [TRANSLATION]},
+    ),
+    "review_translations": (
+        "lms.courses.write",
+        {"course_id": COURSE, "lang": "uz", "items": [TRANSLATION_KEY]},
+    ),
+    "draft_translations": ("lms.courses.write", {"course_id": COURSE, "lang": "uz"}),
+    "get_block_variants": (
+        "lms.courses.read",
+        {"course_id": COURSE, "step_id": STEP, "lang": "uz"},
+    ),
+    "save_block_variant": (
+        "lms.courses.write",
+        {
+            "course_id": COURSE,
+            "step_id": STEP,
+            "block_id": "b",
+            "lang": "uz",
+            "block": {"type": "text", "html": "x"},
+        },
+    ),
+    "delete_block_variant": (
+        "lms.courses.write",
+        {"course_id": COURSE, "step_id": STEP, "block_id": "b", "lang": "uz"},
+    ),
+    "review_block_variant": (
+        "lms.courses.write",
+        {"course_id": COURSE, "step_id": STEP, "block_id": "b", "lang": "uz"},
+    ),
 }
 ADMIN_TOOLS: dict[str, tuple[str, dict[str, Any]]] = {
     "search_users": ("people:read", {"query": "x"}),
@@ -261,6 +334,7 @@ async def test_lms_server_writes_drafts_and_course_operations(world: World) -> N
         "move_block",
         "move_question",
         "update_block",
+        "update_blocks",
         "delete_block",
         "update_question",
         "delete_question",
@@ -274,6 +348,21 @@ async def test_lms_server_writes_drafts_and_course_operations(world: World) -> N
         "override_score",
         "generate_course_draft",
         "generate_lesson",
+        "upload_asset",
+        "set_code_tests",
+        "set_video_checkpoints",
+        "save_translations",
+        "review_translations",
+        "draft_translations",
+        "save_block_variant",
+        "delete_block_variant",
+        "review_block_variant",
+        "delete_section",
+        "add_question_blocks_from_bank",
+        "draft_course_badge",
+        "create_course_badge",
+        "update_course_badge",
+        "delete_course_badge",
     }
     destructive = {
         t.name
@@ -287,6 +376,9 @@ async def test_lms_server_writes_drafts_and_course_operations(world: World) -> N
         "delete_block",
         "delete_question",
         "remove_staff",
+        "delete_block_variant",
+        "delete_section",
+        "delete_course_badge",
     }
 
 
@@ -386,11 +478,41 @@ TEACHER_SCOPES = {
     },
     "lesson-plans:read": {"list_plan_templates"},
     "lesson-plans:write": {"register_plan_template", "generate_lesson_plan"},
+    "question-bank:read": {
+        "list_bank_topics",
+        "list_curriculum_topics",
+        "list_bank_questions",
+        "draw_bank_questions",
+    },
+    "question-bank:write": {
+        "create_bank_questions",
+        "update_bank_question",
+        "set_bank_question_visibility",
+        "delete_bank_question",
+    },
+    "certificates:read": {
+        "get_course_certificate_settings",
+        "list_certificate_templates",
+        "list_course_certificates",
+    },
+    "certificates:write": {
+        "update_course_certificate_settings",
+        "create_certificate_template",
+        "update_certificate_template",
+        "issue_course_certificates",
+        "revoke_course_certificate",
+    },
 }
 TEACHER_AI_TOOLS = (
     TEACHER_SCOPES["materials:generate"]
     | TEACHER_SCOPES["lesson-plans:read"]
     | TEACHER_SCOPES["lesson-plans:write"]
+)
+TEACHER_SERVICE_TOOLS = (
+    TEACHER_SCOPES["question-bank:read"]
+    | TEACHER_SCOPES["question-bank:write"]
+    | TEACHER_SCOPES["certificates:read"]
+    | TEACHER_SCOPES["certificates:write"]
 )
 
 
@@ -408,7 +530,8 @@ async def test_teacher_server_lists_its_tools_without_ai_when_unwired(
     """Without the AI port the teacher server has no generation tools."""
     listed = await registered_tools(world.deps(), "teacher")
 
-    assert {t.name for t in listed} == server_tools("teacher") - TEACHER_AI_TOOLS
+    unwired = TEACHER_AI_TOOLS | TEACHER_SERVICE_TOOLS
+    assert {t.name for t in listed} == server_tools("teacher") - unwired
 
 
 async def test_teacher_writes_are_the_marked_ones_and_deletes_destructive(

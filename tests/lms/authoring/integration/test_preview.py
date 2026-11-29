@@ -44,7 +44,7 @@ async def test_preview_renders_the_draft_without_correct_answers(
     assert preview.preview and not preview.completed
     assert preview.title == "Step B"
     assert [b["type"] for b in preview.blocks] == ["text", "test"]
-    assert preview.blocks[0]["markdown"] == "Draft text"
+    assert preview.blocks[0]["html"] == "Draft text"
     assert preview.blocks[1]["rules"]["questions"] == 1
     assert "Power rule." not in raw
     assert "correct" not in raw and "explanation" not in raw

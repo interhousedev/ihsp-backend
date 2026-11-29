@@ -55,35 +55,35 @@ def test_text_block_is_rendered_as_is(content: StepContent) -> None:
     assert block == {
         "id": "b7f3Kq2x",
         "type": "text",
-        "markdown": "The derivative of ...",
+        "html": "The derivative of ...",
     }
 
 
-RICH_MARKDOWN = (
-    "**Bold** *italic* <u>under</u> ~~strike~~ `code` ||spoiler||\n\n"
-    "Inline $\\frac{a}{b}$ and $$x^2$$, prices $5 and \\$10.\n\n"
-    "$$\n\\int_0^1 x^2 \\, dx \\\\ a & b\n$$\n\n"
-    "> quote\n\n"
-    "```python\nprint('<b>&amp;</b>')\n```\n\n"
-    "<script>alert(1)</script>"
+RICH_HTML = (
+    "<p><strong>Bold</strong> <em>italic</em> <u>under</u> <s>strike</s> "
+    "<code>code</code></p>"
+    '<p>Inline <span class="math-inline">\\frac{a}{b}</span> and '
+    '<span class="math-display">x^2</span></p>'
+    "<blockquote><p>quote</p></blockquote>"
+    "<pre><code>print(1)</code></pre>"
 )
 
 
 def test_text_block_with_math_and_formatting_is_rendered_unchanged() -> None:
-    """LMS-17: LaTeX, spoilers, `<u>` and raw HTML reach the student as written.
+    """LMS-17: LaTeX holders and formatting reach the student as stored.
 
-    The web renderer is the only place that interprets (and escapes) Markdown.
+    The web renderer is the only place that interprets the HTML.
     """
     content = StepContent.model_validate(
         {
             "title": "Rich",
-            "blocks": [{"id": "b1", "type": "text", "markdown": RICH_MARKDOWN}],
+            "blocks": [{"id": "b1", "type": "text", "html": RICH_HTML}],
         }
     )
 
     block = render_step(content, revision_id="r")["blocks"][0]
 
-    assert block["markdown"] == RICH_MARKDOWN
+    assert block["html"] == RICH_HTML
 
 
 def test_block_under_test_shows_rules_but_no_questions(content: StepContent) -> None:

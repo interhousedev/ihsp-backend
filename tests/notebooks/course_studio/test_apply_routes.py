@@ -179,7 +179,7 @@ async def test_lesson_preview_and_apply_round_trip_the_lock_version(
     assert preview["step"]["mode"] == "replace"
     assert preview["step"]["current_blocks"] == []
     assert [b["type"] for b in preview["step"]["new_blocks"]] == ["text", "flashcards"]
-    assert preview["step"]["new_blocks"][0]["markdown"].startswith("### Goal")
+    assert preview["step"]["new_blocks"][0]["html"].startswith("<h3>Goal</h3>")
     assert applied.status_code == 200
     assert applied.json()["lock_version"] == 2 and applied.json()["step_id"] == str(
         photons.id
@@ -198,7 +198,7 @@ async def test_an_edited_draft_in_the_body_is_applied_to_a_new_step(
         "target_section_id": "sec-1",
         "draft": {
             "title": "By hand",
-            "blocks": [{"type": "text", "markdown": "Hello."}],
+            "blocks": [{"type": "text", "html": "<p>Hello.</p>"}],
         },
     }
 

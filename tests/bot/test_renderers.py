@@ -188,6 +188,42 @@ async def test_telegram_linked_starts_the_onboarding_tour(
     assert "ob:apps" in [b.get("callback_data") for row in message.buttons for b in row]
 
 
+async def test_telegram_linked_student_gets_the_welcome_tour(
+    world: World, registry: Registry
+) -> None:
+    """A student's first message has the app overview and opens the web tour."""
+    payload = {"telegram_user_id": STUDENT_TG, "telegram_username": "student"}
+
+    message = await registry.renderers[NotificationType.TELEGRAM_LINKED](
+        payload, student_ctx(world)
+    )
+
+    assert message is not None
+    assert message.text_html.endswith("\n\nonboarding-welcome-tour")
+    assert message.buttons is not None
+    assert message.buttons[0] == [
+        {
+            "text": "onboarding-btn-welcome-tour",
+            "web_app_url": "http://localhost:3001/welcome/",
+        }
+    ]
+
+
+async def test_telegram_linked_teacher_gets_no_welcome_tour(
+    world: World, registry: Registry
+) -> None:
+    """The ecosystem tour describes the student apps only."""
+    payload = {"telegram_user_id": TEACHER_TG, "telegram_username": "teacher"}
+
+    message = await registry.renderers[NotificationType.TELEGRAM_LINKED](
+        payload, teacher_ctx(world)
+    )
+
+    assert message is not None
+    assert "onboarding-welcome-tour" not in message.text_html
+    assert "onboarding-btn-welcome-tour" not in labels(message.buttons)
+
+
 async def test_telegram_linked_tells_other_accounts_with_a_security_link(
     world: World, registry: Registry
 ) -> None:

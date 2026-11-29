@@ -62,6 +62,8 @@ def _live_tools() -> list[tuple[ServerName, str]]:
         access_verifier=None,
         connector_verifier=None,
         admission=None,
+        question_bank=None,
+        course_certificates=None,
     )
     return [
         (server, name)
@@ -117,7 +119,7 @@ def _string(schema: dict[str, Any]) -> str:
     if schema.get("format") == "date-time":
         return "2026-10-07T00:00:00Z"
     if "pattern" in schema:
-        return "a"
+        return "#aabbcc" if "0-9a-fA-F" in schema["pattern"] else "a"
     limit = schema.get("maxLength")
     return CANARY[:limit] if limit else CANARY
 

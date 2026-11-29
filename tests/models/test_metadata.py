@@ -197,7 +197,7 @@ EXPECTED_TABLES = {
     "admin.telegram_bots",
     "admin.telegram_bot_members",
     "mail.mail_messages",
-    # lms (20)
+    # lms (24)
     "lms.courses",
     "lms.course_staff",
     "lms.course_steps",
@@ -218,6 +218,10 @@ EXPECTED_TABLES = {
     "lms.badges",
     "lms.badge_awards",
     "lms.badge_settings",
+    "lms.runtime_assets",
+    "lms.code_drafts",
+    "lms.content_translations",
+    "lms.mcp_idempotency",
     # notebooks (12)
     "notebooks.notebooks",
     "notebooks.sources",
@@ -336,10 +340,10 @@ EXPECTED_TABLES = {
 
 
 def test_metadata_contains_every_table_of_the_models_readme() -> None:
-    """spec -> Models plus the later modules (307 tables)."""
+    """spec -> Models plus the later modules (311 tables)."""
     actual = {table.fullname for table in Base.metadata.tables.values()}
 
-    assert len(EXPECTED_TABLES) == 307
+    assert len(EXPECTED_TABLES) == 311
     assert actual == EXPECTED_TABLES
 
 

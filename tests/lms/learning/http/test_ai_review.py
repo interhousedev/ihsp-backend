@@ -19,7 +19,7 @@ from app.modules.lms.application.learning.audience import AudienceGate
 from app.modules.lms.application.learning.source_reader import LmsSourceReaderImpl
 from app.modules.lms.application.learning.step_completion import StepCompletion
 from app.modules.lms.application.learning.views import LearningAiReviewBlockView
-from app.modules.lms.domain.learning.ai_review import ReviewAnswer
+from app.modules.lms.domain.learning.ai_review import ReviewAnswer, SourceRequest
 from app.modules.lms.domain.learning.ai_review_errors import (
     AiReviewNoSubmissionsLeftError,
 )
@@ -107,6 +107,9 @@ class _LeakyModel:
     async def finalize(self, source: str) -> str | None:
         return await self.inner.finalize(source)
 
+    async def request_sources(self, *, system: str, messages: Any) -> SourceRequest:
+        return SourceRequest(done=True)
+
 
 async def _setup(
     maker: async_sessionmaker[AsyncSession],
@@ -158,6 +161,7 @@ async def _setup(
         source_reader=LmsSourceReaderImpl(uow, gate),
         model=model,
         web=None,
+        sources=None,
         limits=deps.effective_limits,
         rate_limiter=deps.rate_limiter,
         completion=StepCompletion(RenderCache(), gate),
@@ -358,6 +362,9 @@ class _FailingModel:
 
     async def finalize(self, source: str) -> str | None:
         return None
+
+    async def request_sources(self, *, system: str, messages: Any) -> SourceRequest:
+        raise RuntimeError("model down")
 
 
 async def test_failed_model_call_refunds_the_submission(

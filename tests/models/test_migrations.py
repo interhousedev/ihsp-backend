@@ -603,3 +603,57 @@ async def test_identity_0013_gives_every_teacher_lms_admin_once(
         "plain": ["lms_admin", "teacher"],
         "student": ["student"],
     }
+
+
+async def test_lms_0020_converts_text_blocks_to_html_and_back(
+    new_database: DatabaseFactory,
+) -> None:
+    """Text blocks lose ``markdown`` for sanitized ``html``; a second run changes
+    nothing; the downgrade restores a (lossy) ``markdown``."""
+    url = await new_database()
+    course = "00000000-0000-4000-8000-0000000000c2"
+    await _alembic(url, "upgrade", "lms_0019_content_translations")
+    draft = (
+        '{"title": "T", "blocks": ['
+        '{"id": "a", "type": "text", '
+        '"markdown": "# Hi\\n\\n**bold** <script>x</script>"},'
+        '{"id": "b", "type": "text", "html": "<p>kept</p>"},'
+        '{"id": "c", "type": "number"}]}'
+    )
+    engine = create_async_engine(url)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "INSERT INTO lms.courses (id, slug, title, visibility, created_by, "
+                    "draft_meta, outline_hash) VALUES (:id, 'c-2', 'C', 'public', "
+                    "gen_random_uuid(), '{}'::jsonb, 'h')"
+                ),
+                {"id": course},
+            )
+            await conn.execute(
+                text(
+                    "INSERT INTO lms.course_steps (id, course_id, draft, draft_hash, "
+                    "draft_updated_via, created_via) VALUES (gen_random_uuid(), "
+                    ":course, CAST(:draft AS jsonb), 'h', 'ui', 'ui')"
+                ),
+                {"course": course, "draft": draft},
+            )
+    finally:
+        await engine.dispose()
+
+    await _alembic(url, "upgrade", "lms_0020_text_html")
+    first = await _scalar(url, "SELECT draft::text FROM lms.course_steps")
+    assert isinstance(first, str)
+    assert "markdown" not in first and "<script>" not in first
+    assert "<h2>Hi</h2>" in first and "<strong>bold</strong>" in first
+    assert "<p>kept</p>" in first
+
+    await _alembic(url, "downgrade", "lms_0019_content_translations")
+    back = await _scalar(url, "SELECT draft::text FROM lms.course_steps")
+    assert isinstance(back, str)
+    assert '"html"' not in back and '"markdown"' in back
+    assert "Hi" in back and "kept" in back
+
+    await _alembic(url, "upgrade", "lms_0020_text_html")
+    assert await _scalar(url, "SELECT draft::text FROM lms.course_steps") is not None

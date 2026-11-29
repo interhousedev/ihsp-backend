@@ -81,7 +81,7 @@ async def test_the_fake_lesson_meets_the_minimums_of_every_length(
 
     kinds = [b["type"] for b in content["blocks"]]
     assert kinds == ["text", "flashcards", "test"]
-    assert "### " in content["blocks"][0]["markdown"]
+    assert "<h3>" in content["blocks"][0]["html"]
     assert (
         len(content["blocks"][1]["cards"])
         >= {"short": 3, "standard": 5, "long": 7}[length]

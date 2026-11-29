@@ -19,7 +19,7 @@ from pydantic import ValidationError
 EXAMPLE: dict[str, Any] = {
     "title": "Derivative rules",
     "blocks": [
-        {"id": "b7f3Kq2x", "type": "text", "markdown": "The derivative of ..."},
+        {"id": "b7f3Kq2x", "type": "text", "html": "The derivative of ..."},
         {
             "id": "b91cWm4r",
             "type": "test",
@@ -136,7 +136,7 @@ def test_hash_is_stable_across_key_order() -> None:
 
 def test_hash_changes_when_the_content_changes() -> None:
     changed = json.loads(json.dumps(EXAMPLE))
-    changed["blocks"][0]["markdown"] = "Something else"
+    changed["blocks"][0]["html"] = "Something else"
 
     assert canonical_hash(StepContent.model_validate(changed)) != canonical_hash(
         StepContent.model_validate(EXAMPLE)
@@ -156,8 +156,8 @@ def test_empty_string_ids_are_treated_like_missing_ids() -> None:
     raw = {
         "title": "t",
         "blocks": [
-            {"id": "", "type": "text", "markdown": "a"},
-            {"id": "", "type": "text", "markdown": "b"},
+            {"id": "", "type": "text", "html": "a"},
+            {"id": "", "type": "text", "html": "b"},
             {
                 "id": "",
                 "type": "test",
@@ -193,7 +193,7 @@ def test_missing_ids_get_fresh_eight_character_ids() -> None:
     raw = {
         "title": "t",
         "blocks": [
-            {"type": "text", "markdown": "a"},
+            {"type": "text", "html": "a"},
             {
                 "type": "test",
                 "questions": [
@@ -230,7 +230,7 @@ def test_unknown_ids_are_replaced_and_known_ids_stay() -> None:
 def test_new_ids_never_collide_with_existing_ones() -> None:
     raw = {
         "title": "t",
-        "blocks": [{"type": "text", "markdown": str(i)} for i in range(50)],
+        "blocks": [{"type": "text", "html": str(i)} for i in range(50)],
     }
     existing = {"other001", "other002"}
 

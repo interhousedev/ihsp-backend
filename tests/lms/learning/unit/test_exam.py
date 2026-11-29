@@ -65,7 +65,7 @@ def _take(block: ExamBlock, sitting: ExamSitting, answer: str, at: datetime) -> 
     sitting.runs.append(run)
     module = following[1]
     run.answers = {q.id: {"option_ids": [answer]} for q in module.questions}
-    close_run(run, module, at + timedelta(minutes=1), late=False)
+    close_run(run, block, module, at + timedelta(minutes=1), late=False)
     return module.id
 
 

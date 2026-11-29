@@ -30,6 +30,7 @@ from app.shared.contracts.lms import (
     LmsStepText,
 )
 from app.shared.ids import new_id
+from app.shared.rich_text import html_to_text, markdown_to_html
 
 BLOCK_TYPES = ("text", "test", "flashcards")
 
@@ -173,10 +174,14 @@ class FakeCourseDraft:
         return CourseBrief(self.course_id, self.title, "", self.draft_seq, sections)
 
     async def draft_step_text(self, course_id: UUID, step_id: UUID) -> LmsStepText:
-        """The Markdown and flash card text of a draft step (no tests)."""
+        """The text and flash card text of a draft step (no tests)."""
         step = self._step(step_id)
         parts = [
-            b.get("markdown") or "\n".join(c["front"] for c in b.get("cards") or [])
+            (
+                html_to_text(b.get("html") or "")
+                if b["type"] == "text"
+                else "\n".join(c["front"] for c in b.get("cards") or [])
+            )
             for b in step.blocks
             if b["type"] in ("text", "flashcards")
         ]
@@ -317,7 +322,7 @@ class FakeCourseDraft:
                 None,
             )
         if have is None and section is not None and not dry_run:
-            brief = [{"type": "text", "markdown": wanted["brief"]}]
+            brief = [{"type": "text", "html": markdown_to_html(wanted["brief"])}]
             have = self.add_step(
                 section,
                 wanted["title"],

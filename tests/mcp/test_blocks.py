@@ -15,7 +15,11 @@ import pytest
 
 def test_text_block_has_an_empty_id_for_the_server_to_fill() -> None:
     """LMS-23: ids are assigned by the server, never by the AI client."""
-    assert build_text_block("hi") == {"id": "", "type": "text", "markdown": "hi"}
+    assert build_text_block("<p>hi</p>") == {
+        "id": "",
+        "type": "text",
+        "html": "<p>hi</p>",
+    }
 
 
 def test_flashcards_block_cards_have_empty_ids() -> None:

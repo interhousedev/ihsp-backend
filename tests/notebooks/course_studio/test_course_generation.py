@@ -100,8 +100,8 @@ async def test_a_lesson_draft_with_test_and_cards_is_generated_in_each_language(
     draft = StepDraftInput.model_validate(artifact.content)
     assert [b.type for b in draft.blocks] == ["text", "flashcards", "test"]
     step = build_step_content(draft)
-    assert step["blocks"][0]["markdown"].startswith("### ")
-    assert "S1:P" not in step["blocks"][0]["markdown"]
+    assert step["blocks"][0]["html"].startswith("<h3>")
+    assert "S1:P" not in step["blocks"][0]["html"]
     assert f"Write in {_NAMES[language]}" in scripted_llm.json_requests[-1]["system"]
 
 

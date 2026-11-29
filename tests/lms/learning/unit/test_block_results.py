@@ -10,8 +10,8 @@ from app.modules.lms.domain.learning.block_results import (
     record_answer,
 )
 from app.modules.lms.domain.step_content import (
+    InteractionOption,
     InteractiveVideoBlock,
-    Option,
     StepContent,
 )
 from app.modules.lms.domain.student_render import render_step
@@ -129,6 +129,10 @@ def test_links_need_http_and_uploads_need_a_file() -> None:
     with pytest.raises(ValidationError):
         InteractiveVideoBlock(source="upload")
     note = InteractiveVideoBlock.model_validate(
-        {"interactions": [{"at_sec": 1, "kind": "note", "options": [Option(text="a")]}]}
+        {
+            "interactions": [
+                {"at_sec": 1, "kind": "note", "options": [InteractionOption(text="a")]}
+            ]
+        }
     )
     assert note.interactions[0].options == []

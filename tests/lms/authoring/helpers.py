@@ -19,9 +19,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 
-def text_block(markdown: str = "Hello") -> dict[str, Any]:
-    """A Markdown block without an ID (the server assigns it)."""
-    return {"type": "text", "markdown": markdown}
+def text_block(html: str = "Hello") -> dict[str, Any]:
+    """A rich-text block without an ID (the server assigns it)."""
+    return {"type": "text", "html": html}
 
 
 def single_question(prompt: str = "(x²)′ = ?") -> dict[str, Any]:

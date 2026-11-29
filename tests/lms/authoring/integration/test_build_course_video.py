@@ -5,7 +5,10 @@ from typing import Any, cast
 from uuid import UUID
 
 from app.modules.lms.application.public_course_ops import LmsCourseOpsImpl
-from app.modules.lms.domain.authoring.errors import ContentInvalidError
+from app.modules.lms.domain.authoring.errors import (
+    ContentInvalidError,
+    SettingsInvalidError,
+)
 from app.modules.lms.wiring_authoring import AuthoringServices
 from app.shared.contracts.files import FilePurpose
 from app.shared.contracts.lms_blocks import UploadedVideoBlockInput, build_block
@@ -28,6 +31,7 @@ def _ops(services: AuthoringServices) -> LmsCourseOpsImpl:
         restore_version=services.restore_version,
         get_course_settings=services.get_course_settings,
         update_course_settings=services.update_course_settings,
+        update_course_details=services.update_course_details,
         list_course_staff=services.list_course_staff,
         add_course_staff=services.add_course_staff,
         remove_course_staff=services.remove_course_staff,
@@ -40,7 +44,7 @@ def _ops(services: AuthoringServices) -> LmsCourseOpsImpl:
 
 def _plan(file_id: UUID) -> list[dict[str, Any]]:
     video = build_block(UploadedVideoBlockInput(file_id=file_id, caption="Watch"))
-    text = {"id": "", "type": "text", "markdown": "Summary"}
+    text = {"id": "", "type": "text", "html": "Summary"}
     return [
         {"title": "Week 1", "steps": [{"title": "Lesson", "blocks": [text, video]}]}
     ]
@@ -79,3 +83,22 @@ async def test_a_file_that_is_not_a_lesson_video_is_refused(
 
     with pytest.raises(ContentInvalidError):
         await _ops(services).build_course(course.team.owner, course.id, _plan(file_id))
+
+
+async def test_mcp_settings_change_the_languages_like_the_settings_page(
+    services: AuthoringServices, course: CourseFixture
+) -> None:
+    """update_settings sets the source and translation languages, validated."""
+    ops = _ops(services)
+    owner = course.team.owner
+    common: dict[str, Any] = {
+        "visibility": None,
+        "cover_file_id": None,
+        "clear_cover": False,
+    }
+    view = await ops.update_settings(
+        owner, course.id, **common, language="uz", languages=["ru", "en"]
+    )
+    assert view["language"] == "uz" and view["languages"] == ["ru", "en"]
+    with pytest.raises(SettingsInvalidError):
+        await ops.update_settings(owner, course.id, **common, languages=["de"])

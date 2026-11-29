@@ -49,7 +49,7 @@ def _titles(draft: CourseDraftView) -> list[tuple[str, list[str]]]:
 
 
 def _texts(draft: StepDraftView) -> list[str]:
-    return [b.markdown for b in draft.content.blocks if isinstance(b, TextBlock)]
+    return [b.html for b in draft.content.blocks if isinstance(b, TextBlock)]
 
 
 # - - - apply_outline - - -
@@ -271,9 +271,9 @@ async def test_with_briefs_a_new_step_starts_with_its_brief_as_a_text_block(
         for s in result["created_steps"]
     }
     idea = steps["Idea of a limit"]
-    assert _texts(idea) == ["Goal: **feel** the limit."]
+    assert _texts(idea) == ["<p>Goal: <strong>feel</strong> the limit.</p>"]
     assert idea.content.blocks[0].id and idea.content.blocks[0].type == "text"
-    assert _texts(steps["Rules"]) == ["Sum and product."]
+    assert _texts(steps["Rules"]) == ["<p>Sum and product.</p>"]
     assert steps["Definition"].content.blocks == []
     assert idea.lock_version == 0 and idea.status == "new"
 
@@ -473,7 +473,7 @@ async def test_a_plan_at_the_limits_is_applied(
     first = await services.get_step_draft.execute(
         owner, UUID(result["created_steps"][0]["step_id"])
     )
-    assert [len(t) for t in _texts(first)] == [20_000]
+    assert _texts(first) == [f"<p>{'x' * 20_000}</p>"]
 
 
 async def test_a_brief_that_links_a_missing_file_is_refused_and_writes_nothing(
@@ -510,7 +510,7 @@ async def _empty_step(services: AuthoringServices, course: CourseFixture) -> UUI
 LESSON: dict[str, Any] = {
     "title": "Intro to limits",
     "blocks": [
-        {"id": "", "type": "text", "markdown": "### Idea"},
+        {"id": "", "type": "text", "html": "### Idea"},
         quiz_block(single_question()),
         cards_block(),
     ],
@@ -574,7 +574,7 @@ async def test_replace_step_keeps_the_ids_it_already_issued(
     step_id = await _empty_step(services, course)
     first = await services.workspace_commands.replace_step(owner, step_id, LESSON, 0)
     edited = [dict(b) for b in first["blocks"]]
-    edited[0]["markdown"] = "### Idea, revised"
+    edited[0]["html"] = "### Idea, revised"
 
     second = await services.workspace_commands.replace_step(
         owner,
@@ -586,7 +586,7 @@ async def test_replace_step_keeps_the_ids_it_already_issued(
     assert second["lock_version"] == first["lock_version"] + 1
     assert [b["id"] for b in second["blocks"]] == [b["id"] for b in first["blocks"]]
     assert second["blocks"][1] == first["blocks"][1]
-    assert second["blocks"][0]["markdown"] == "### Idea, revised"
+    assert second["blocks"][0]["html"] == "### Idea, revised"
 
 
 async def test_replace_step_accepts_null_ids_and_drops_unknown_keys(
@@ -602,7 +602,7 @@ async def test_replace_step_accepts_null_ids_and_drops_unknown_keys(
         {
             "title": "T",
             "note": "ignored",
-            "blocks": [{"id": None, "type": "text", "markdown": "x", "extra": 1}],
+            "blocks": [{"id": None, "type": "text", "html": "x", "extra": 1}],
         },
         0,
     )
@@ -630,7 +630,7 @@ async def test_a_stale_lock_version_conflicts_and_the_error_carries_the_current_
     params = caught.value.params
     assert params["lock_version"] == 1
     assert params["theirs"]["lock_version"] == 1
-    assert params["theirs"]["content"]["blocks"][0]["markdown"] == "By a teacher"
+    assert params["theirs"]["content"]["blocks"][0]["html"] == "By a teacher"
     unchanged = await services.get_step_draft.execute(owner, step_id)
     assert _texts(unchanged) == ["By a teacher"]
     retried = await services.workspace_commands.replace_step(
@@ -644,13 +644,13 @@ async def test_a_stale_lock_version_conflicts_and_the_error_carries_the_current_
     [
         {"blocks": []},
         {"title": "T", "blocks": [{"type": "audio", "url": "x"}]},
-        {"title": "T", "blocks": [{"type": "text", "markdown": 5}]},
+        {"title": "T", "blocks": [{"type": "text", "html": 5}]},
         {"title": "T", "blocks": "no"},
         {
             "title": "T",
             "blocks": [
-                {"id": "dup", "type": "text", "markdown": "a"},
-                {"id": "dup", "type": "text", "markdown": "b"},
+                {"id": "dup", "type": "text", "html": "a"},
+                {"id": "dup", "type": "text", "html": "b"},
             ],
         },
     ],

@@ -575,6 +575,23 @@ class FakeLmsCommands:
         self.calls.append(LmsCall("add_block", actor, args, via_mcp))
         return {"step_id": step_id, "blocks": [block]}
 
+    async def apply_block_ops(
+        self,
+        actor: Actor,
+        step_id: UUID,
+        ops: list[dict[str, Any]],
+        *,
+        dry_run: bool,
+        input_errors: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        self.calls.append(LmsCall("apply_block_ops", actor, (step_id, ops), True))
+        return {
+            "applied": not dry_run and not input_errors,
+            "replayed": False,
+            "diff": [],
+            "errors": input_errors,
+        }
+
     async def add_question(
         self,
         actor: Actor,
@@ -700,8 +717,10 @@ class FakeLmsOps:
         visibility: str | None,
         cover_file_id: UUID | None,
         clear_cover: bool,
+        language: str | None = None,
+        languages: Sequence[str] | None = None,
     ) -> dict[str, Any]:
-        args = (course_id, visibility, cover_file_id, clear_cover)
+        args = (course_id, visibility, cover_file_id, clear_cover, language, languages)
         return self._log("update_settings", actor, *args)
 
     async def list_staff(self, actor: Actor, course_id: UUID) -> list[dict[str, Any]]:

@@ -112,9 +112,9 @@ def quiz(
     )
 
 
-def text_block(block_id: str = "text", markdown: str = "Read this.") -> TextBlock:
-    """A markdown block."""
-    return TextBlock(id=block_id, markdown=markdown)
+def text_block(block_id: str = "text", html: str = "Read this.") -> TextBlock:
+    """A rich-text block."""
+    return TextBlock(id=block_id, html=html)
 
 
 def cards(block_id: str = "cards", count: int = 3) -> FlashcardsBlock:

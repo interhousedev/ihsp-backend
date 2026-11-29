@@ -62,8 +62,9 @@ def test_openstax_nested_structure() -> None:
     plan = _plan(openstax_like())
     assert [s.title for s in plan.sections] == ["Chapter 1", "Chapter 2", "Review"]
     assert len(plan.sections[0].steps) == 3
-    markdown = plan.sections[0].steps[0].blocks[0]["markdown"]
-    assert "![Figure](ihsp-asset:0)" in markdown and "$$x^2$$" in markdown
+    html = plan.sections[0].steps[0].blocks[0]["html"]
+    assert 'src="ihsp-asset:0"' in html and 'alt="Figure"' in html
+    assert '<span class="math-display">x^2</span>' in html
     assert plan.assets[0] == "resources/fig1.png"
     assert plan.report.quizzes == 1 and plan.report.questions == 5
 
@@ -71,7 +72,7 @@ def test_openstax_nested_structure() -> None:
 def test_filebase_rewriting_both_spellings_and_missing() -> None:
     plan = _plan(ocw_like())
     lecture = plan.sections[0].steps[0]
-    text = lecture.blocks[0]["markdown"]
+    text = lecture.blocks[0]["html"]
     assert text.count("ihsp-asset:0") == 2  # $IMS-CC-FILEBASE$ and %24...%24
     assert plan.assets == ["web_resources/lec1.pdf"]
     assert "next lecture" in text and "lecture2" not in text  # page link -> text
@@ -80,7 +81,7 @@ def test_filebase_rewriting_both_spellings_and_missing() -> None:
         "source": "link",
         "url": "https://www.youtube.com/embed/abc",
     }
-    assert "| A | B |" in text
+    assert "<table>" in text and "<th>A</th>" in text
     assert any(i.kind == "file" for i in plan.report.items)
 
 
@@ -91,7 +92,7 @@ def test_canvas_extras_reported() -> None:
     assert {"discussion", "lti", "question-bank", "x-unknown/thing"} <= kinds
     assert plan.sections[-1].title == "Other materials"
     tool = next(s for s in plan.sections[0].steps if s.title == "Tool")
-    assert "https://tool.example/launch" in tool.blocks[0]["markdown"]
+    assert "https://tool.example/launch" in tool.blocks[0]["html"]
 
 
 def test_qti_mapping() -> None:
@@ -151,7 +152,13 @@ def test_total_size_and_count_caps() -> None:
 def _course() -> tuple[ExportCourse, str]:
     image = uuid4()
     blocks = [
-        {"type": "text", "markdown": f"# Intro\n\nSee ![pic](/files/{image}) **now**"},
+        {
+            "type": "text",
+            "html": (
+                f'<h2>Intro</h2><p>See <img src="/files/{image}" alt="pic"> '
+                "<strong>now</strong></p>"
+            ),
+        },
         {
             "type": "video",
             "source": "link",
@@ -249,8 +256,9 @@ def test_round_trip_without_extension_keeps_structure() -> None:
     plan = _plan(stripped)
     week = plan.sections[0]
     assert [s.title for s in week.steps] == ["Step one", "V", "Step one"]
-    assert "# Intro" in week.steps[0].blocks[0]["markdown"]
-    assert "![pic](ihsp-asset:0)" in week.steps[0].blocks[0]["markdown"]
+    html = week.steps[0].blocks[0]["html"]
+    assert "<h2>Intro</h2>" in html
+    assert 'src="ihsp-asset:0"' in html and "<strong>now</strong>" in html
     assert week.steps[1].blocks[0]["url"] == "https://youtu.be/x"
     questions = week.steps[2].blocks[0]["questions"]
     assert [q["type"] for q in questions] == ["single", "text", "free"]

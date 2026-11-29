@@ -70,6 +70,7 @@ def test_the_catalog_lists_the_places_that_call_a_model() -> None:
         "lms_ai_review",
         "lms_video_checks",
         "lms_badge_draft",
+        "lms_translation",
         "web_search",
         "discover",
         "subject_translate",

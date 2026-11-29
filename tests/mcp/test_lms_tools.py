@@ -33,7 +33,7 @@ async def test_add_block_text_lands_as_an_mcp_draft_change(world: World) -> None
             session,
             "add_block",
             step_id=str(STEP_A),
-            block={"type": "text", "markdown": "# Derivatives"},
+            block={"type": "text", "html": "<h3>Derivatives</h3>"},
         )
 
     assert not result.isError
@@ -43,7 +43,7 @@ async def test_add_block_text_lands_as_an_mcp_draft_change(world: World) -> None
     assert recorded.actor == actor
     assert recorded.args == (
         STEP_A,
-        {"id": "", "type": "text", "markdown": "# Derivatives"},
+        {"id": "", "type": "text", "html": "<h3>Derivatives</h3>"},
     )
 
 
@@ -275,13 +275,13 @@ async def test_connector_limited_to_courses_sees_only_those(world: World) -> Non
             session,
             "add_block",
             step_id=str(STEP_A),
-            block={"type": "text", "markdown": "x"},
+            block={"type": "text", "html": "<p>x</p>"},
         )
         other_write = await call(
             session,
             "add_block",
             step_id=str(STEP_B),
-            block={"type": "text", "markdown": "x"},
+            block={"type": "text", "html": "<p>x</p>"},
         )
         other_section = await call(
             session, "create_section", course_id=str(COURSE_B), title="x"
@@ -346,7 +346,7 @@ async def test_version_conflict_is_reported_to_the_client(world: World) -> None:
             session,
             "add_block",
             step_id=str(STEP_A),
-            block={"type": "text", "markdown": "x"},
+            block={"type": "text", "html": "<p>x</p>"},
         )
 
     assert result.isError
@@ -367,7 +367,7 @@ async def test_add_block_creates_video_and_code_blocks(world: World) -> None:
             session,
             "add_block",
             step_id=str(STEP_A),
-            block={"type": "code", "language": "python", "starter": "x = 1"},
+            block={"type": "code", "runtime": "python", "starter": "x = 1"},
             position=0,
         )
         listed = await call(session, "list_block_types")

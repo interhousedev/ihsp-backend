@@ -7,6 +7,7 @@ from uuid import UUID
 from app.interfaces.http.dependencies import get_actor
 from app.interfaces.http.v1.admin_schedule import ROUTERS as ADMIN_ROUTERS
 from app.interfaces.http.v1.me_schedule import ROUTERS as ME_ROUTERS
+from app.interfaces.http.v1.sp_groups import ROUTERS as SP_GROUP_ROUTERS
 from app.interfaces.http.v1.staff_groups import ROUTERS as STAFF_GROUP_ROUTERS
 from app.shared.actor import Actor, Role
 from tests.academic.schedule.env import Env, EnvKind, build_env
@@ -105,7 +106,7 @@ class _NoExcuses:
 async def api(env: Env, http_client: HttpClientFactory) -> Api:
     """Every B3 router on a test app over the same services as `env`."""
     holder: dict[str, Actor] = {"actor": make_actor(Role.ADMIN)}
-    routers = [*ADMIN_ROUTERS, *STAFF_GROUP_ROUTERS, *ME_ROUTERS]
+    routers = [*ADMIN_ROUTERS, *STAFF_GROUP_ROUTERS, *SP_GROUP_ROUTERS, *ME_ROUTERS]
     client = await http_client(
         routers,
         {get_actor: lambda: holder["actor"]},

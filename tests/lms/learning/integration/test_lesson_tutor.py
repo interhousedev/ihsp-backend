@@ -2,7 +2,13 @@
 
 from app.bootstrap.adapters.lms_lesson_ai import LessonModelAdapter
 from app.modules.ai.infrastructure.fake_llm import FakeLlmGateway
-from app.modules.lms.domain.learning.errors import NotEnrolledError
+from app.modules.lms.application.learning.code_drafts import LearningCodeDraftView
+from app.modules.lms.application.learning.tutor_page import PageRef
+from app.modules.lms.application.learning.views import LearningAttemptResultView
+from app.modules.lms.domain.learning.errors import (
+    AttemptNotFoundError,
+    NotEnrolledError,
+)
 from app.modules.lms.domain.learning.tutor_errors import (
     TutorDailyLimitError,
     TutorDisabledError,
@@ -18,6 +24,7 @@ from app.settings import Settings
 from app.shared.actor import Actor
 from app.shared.wiring import ModuleDeps
 from tests.lms.learning.builders import (
+    SeededStep,
     choice,
     content,
     quiz,
@@ -25,6 +32,7 @@ from tests.lms.learning.builders import (
     text_block,
     text_question,
 )
+from tests.lms.learning.scenarios import take
 
 import pytest
 from sqlalchemy import text
@@ -165,3 +173,124 @@ async def test_the_daily_limit_stops_the_student(
     assert done.remaining_today == 0
     with pytest.raises(TutorDailyLimitError):
         await lesson_ai.ask_tutor.ask(student, step_id, "Again", "en")
+
+
+async def _explained_course(
+    maker: async_sessionmaker[AsyncSession],
+    learning: LearningServices,
+    student: Actor,
+    show_answers: str,
+) -> tuple[SeededStep, LearningAttemptResultView]:
+    test = quiz(
+        "quiz",
+        [choice("q1", correct=["a"], explanation="EXPLAIN_SECRET_42")],
+        show_answers=show_answers,
+    )
+    course = await seed_course(maker, steps=[("s1", content("Quiz", test))])
+    step = course.step("s1")
+    await learning.enroll_in_course.execute(student, course.id)
+    attempt = await take(learning, student, step, {"q1": {"option_ids": ["q1-b"]}})
+    return step, attempt
+
+
+async def test_explain_mistake_sends_the_question_and_the_shown_answer(
+    maker: async_sessionmaker[AsyncSession],
+    learning: LearningServices,
+    lesson_ai: LessonAiServices,
+    gateway: FakeLlmGateway,
+    student: Actor,
+) -> None:
+    """The server builds the mistake from the attempt; the chat keeps the turn."""
+    step, attempt = await _explained_course(maker, learning, student, "after_submit")
+
+    done = await lesson_ai.ask_tutor.explain(
+        student, step.step_id, attempt.id, "q1", "en"
+    )
+
+    prompt = gateway.requests[-1]["system"]
+    assert '<page trust="untrusted">' in prompt
+    assert "Question 1 (single, wrong): Question q1?" in prompt
+    assert "[q1-a] Option a; [q1-b] Option b" in prompt
+    assert 'Student\'s answer: {"option_ids": ["q1-b"]}' in prompt
+    assert 'Correct answer: {"option_ids": ["q1-a"]}' in prompt
+    assert "Explanation: EXPLAIN_SECRET_42" in prompt
+    assert [m.role for m in done.messages] == ["student", "tutor"]
+    assert done.messages[0].text == "Explain my mistake in this question: Question q1?"
+    stored = await lesson_ai.ask_tutor.conversation(student, step.step_id)
+    assert len(stored.messages) == 2
+
+
+async def test_explain_mistake_never_leaks_a_hidden_answer(
+    maker: async_sessionmaker[AsyncSession],
+    learning: LearningServices,
+    lesson_ai: LessonAiServices,
+    gateway: FakeLlmGateway,
+    student: Actor,
+) -> None:
+    """With `show_answers=never` the model gets the question and answer only."""
+    step, attempt = await _explained_course(maker, learning, student, "never")
+
+    await lesson_ai.ask_tutor.explain(student, step.step_id, attempt.id, "q1", "ru")
+    await lesson_ai.ask_tutor.ask(
+        student, step.step_id, "Why?", "en", PageRef(block_id="quiz")
+    )
+
+    for sent in list(gateway.requests)[-2:]:
+        prompt = sent["system"] + repr(sent["messages"])
+        assert "Question q1?" in prompt
+        assert 'Student\'s answer: {"option_ids": ["q1-b"]}' in prompt
+        assert "Correct answer" not in prompt
+        assert "EXPLAIN_SECRET_42" not in prompt
+
+
+async def test_explain_mistake_refuses_an_attempt_of_another_step(
+    maker: async_sessionmaker[AsyncSession],
+    learning: LearningServices,
+    lesson_ai: LessonAiServices,
+    student: Actor,
+) -> None:
+    """An attempt id from elsewhere is not found; nothing reaches the model."""
+    _, attempt = await _explained_course(maker, learning, student, "after_submit")
+    other = await seed_course(
+        maker, slug="other", steps=[("s2", content("Other", text_block()))]
+    )
+    await learning.enroll_in_course.execute(student, other.id)
+    with pytest.raises(AttemptNotFoundError):
+        await lesson_ai.ask_tutor.explain(
+            student, other.step("s2").step_id, attempt.id, "q1", "en"
+        )
+
+
+async def test_the_tutor_sees_the_focused_code_draft_and_run_output(
+    maker: async_sessionmaker[AsyncSession],
+    learning: LearningServices,
+    lesson_ai: LessonAiServices,
+    gateway: FakeLlmGateway,
+    student: Actor,
+) -> None:
+    """The draft is loaded on the server; solution and hidden tests stay out."""
+    steps = [("s1", _step_with_answers())]
+    course = await seed_course(maker, steps=steps)  # type: ignore[arg-type]
+    step = course.step("s1")
+    await learning.enroll_in_course.execute(student, course.id)
+    await learning.code_drafts.save(
+        student,
+        step.step_id,
+        "code",
+        LearningCodeDraftView(source="def add(a, b):\n    return a - b  # MY_DRAFT"),
+    )
+
+    await lesson_ai.ask_tutor.ask(
+        student,
+        step.step_id,
+        "Why does my test fail?",
+        "en",
+        PageRef(block_id="code", code_output="AssertionError: 3 != -1"),
+    )
+
+    prompt = gateway.requests[-1]["system"]
+    assert "Block in focus: code (code)." in prompt
+    assert "return a - b  # MY_DRAFT" in prompt
+    assert "AssertionError: 3 != -1" in prompt
+    for secret in SECRETS:
+        assert secret not in prompt

@@ -59,7 +59,7 @@ async def test_modules_scope_edits_modules_and_steps_but_not_the_course(
             "update_step",
             step_id=str(STEP),
             title="Epsilon",
-            blocks=[{"type": "text", "markdown": "hi"}],
+            blocks=[{"type": "text", "html": "<p>hi</p>"}],
         )
         removed = await call(session, "delete_step", step_id=str(STEP))
         gone = await call(
@@ -81,7 +81,7 @@ async def test_modules_scope_edits_modules_and_steps_but_not_the_course(
     assert "update_course" not in names and "delete_course" not in names
     update = next(c for c in world.lms_commands.calls if c.name == "update_step")
     blocks = update.args[2]
-    assert blocks == [{"id": "", "type": "text", "markdown": "hi"}]
+    assert blocks == [{"id": "", "type": "text", "html": "<p>hi</p>"}]
 
 
 async def test_the_pre_split_scopes_keep_their_meaning(world: World) -> None:

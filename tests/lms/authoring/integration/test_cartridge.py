@@ -153,7 +153,7 @@ async def test_import_export_reimport(
     course_id = UUID(status["course_id"])
     first = await _steps(sessionmaker_in_tx, course_id)
     assert [title for title, _ in first] == ["Chapter 1", "Chapter 2", "Review"]
-    assert "/files/" in first[0][1][0]["blocks"][0]["markdown"]
+    assert "/files/" in first[0][1][0]["blocks"][0]["html"]
     assert len(bytes_files.deleted) == 1  # the upload
 
     exported = await cartridge.export.execute(admin, course_id)

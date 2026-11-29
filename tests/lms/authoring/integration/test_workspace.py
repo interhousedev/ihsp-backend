@@ -249,7 +249,7 @@ async def test_a_draft_step_is_read_as_text_cards_and_tests_with_their_keys(
         services,
         owner,
         step,
-        text_block("# Cells\n\nThe cell is the unit of life."),
+        text_block("<h2>Cells</h2><p>The cell is the unit of life.</p>"),
         cards_block(),
         quiz_block(single_question("Secret quiz question?")),
         text_block("Mitochondria make ATP."),
@@ -260,7 +260,7 @@ async def test_a_draft_step_is_read_as_text_cards_and_tests_with_their_keys(
     assert (result.course_id, result.step_id) == (course.id, step_id)
     assert (result.course_title, result.title) == ("Calculus", "Cells")
     assert result.text == (
-        "# Cells\n\nThe cell is the unit of life.\n\n"
+        "Cells\n\nThe cell is the unit of life.\n\n"
         "Flash cards: 1 card.\n\nCard 1\nFront: Power rule\nBack: n·xⁿ⁻¹\n\n"
         "Test: 1 question.\n\n"
         "Question 1 (single choice): Secret quiz question?\n"
@@ -269,7 +269,7 @@ async def test_a_draft_step_is_read_as_text_cards_and_tests_with_their_keys(
         "Mitochondria make ATP."
     )
     assert [result.text[s : s + 7] for s in result.block_starts] == [
-        "# Cells",
+        "Cells\n\n",
         "Flash c",
         "Test: 1",
         "Mitocho",

@@ -50,8 +50,9 @@ LESSON: dict[str, Any] = {
     "blocks": [
         {
             "type": "text",
-            "markdown": (
-                "### Goal\n\nExplain the light stage.\n\n### Summary\n\n- Oxygen."
+            "html": (
+                "<h3>Goal</h3><p>Explain the light stage.</p>"
+                "<h3>Summary</h3><ul><li>Oxygen.</li></ul>"
             ),
             "refs": ["S1:P2"],
         },

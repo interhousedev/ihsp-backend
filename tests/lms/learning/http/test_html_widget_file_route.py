@@ -63,3 +63,37 @@ async def test_widget_files_are_sandboxed_on_success_and_on_errors(
         missing = await client.get(url)
         assert missing.status_code == 404
         _assert_sandboxed(missing)
+
+
+async def test_widget_may_nest_only_approved_frames(
+    http_client: HttpClientFactory,
+) -> None:
+    store = MemoryH5PStore()
+    course, package = uuid4(), uuid4()
+    await store.put(widget_prefix(course, package) + "index.html", b"x", "text/html")
+    links = HtmlWidgetLinks(b"test-key", SystemClock(), store)
+    client = await http_client(
+        ROUTERS,
+        None,
+        lms=SimpleNamespace(learning=SimpleNamespace(html_widget_links=links)),
+    )
+    entry = links.launch(course, package, ["https://scratch.mit.edu"]).entry_url
+    assert "?frames=https://scratch.mit.edu" in entry
+    csp = (await client.get(entry)).headers["content-security-policy"]
+    assert (
+        "frame-src https://scratch.mit.edu; child-src https://scratch.mit.edu;" in csp
+    )
+    _assert_sandboxed(await client.get(entry))
+
+    base = links.launch(course, package).base_url
+    for query in (
+        "frames=https://evil.example,https://www.desmos.com",
+        "frames=https://evil.example&fsig=AAAA",
+        entry.split("?")[1].replace("scratch.mit.edu", "evil.example"),
+    ):
+        forged = await client.get(base + "index.html?" + query)
+        policy = forged.headers["content-security-policy"]
+        assert "evil.example" not in policy and "desmos" not in policy
+        assert "frame-src 'none'; child-src 'none';" in policy
+    plain = (await client.get(base + "index.html")).headers["content-security-policy"]
+    assert "frame-src 'none'; child-src 'none';" in plain

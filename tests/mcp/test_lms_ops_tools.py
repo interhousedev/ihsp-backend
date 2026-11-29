@@ -171,7 +171,7 @@ async def test_build_course_takes_an_uploaded_video_in_one_call(world: World) ->
     step = {
         "title": "Lesson",
         "blocks": [
-            {"type": "text", "markdown": "Read this"},
+            {"type": "text", "html": "<p>Read this</p>"},
             {"type": "video_file", "file_id": str(video), "caption": "Watch"},
         ],
     }
@@ -191,3 +191,61 @@ async def test_build_course_takes_an_uploaded_video_in_one_call(world: World) ->
     assert built["source"] == "upload"
     assert built["file_id"] == str(video)
     assert world.lms_ops.calls[0].actor == actor
+
+
+def _code_step(languages: list[str], runtime: str = "python") -> dict[str, Any]:
+    block = {
+        "type": "code",
+        "runtime": runtime,
+        "languages": languages,
+        "starter": "print(1)",
+        "variants": {
+            "cpp": {
+                "starter_code": "int main() {}",
+                "solution": "int main() { return 0; }",
+                "tests": [{"name": "t", "stdin": "1", "expected_stdout": "1"}],
+            }
+        },
+    }
+    return {"title": "Code", "blocks": [block]}
+
+
+async def test_build_course_keeps_code_languages_and_variants(world: World) -> None:
+    """A two-language code block reaches the port with its variants."""
+    token, _ = world.connector_token("lms", *ALL, f"course:{COURSE_A}")
+
+    async with world.session("lms", token) as session:
+        result = await call(
+            session,
+            "build_course",
+            course_id=str(COURSE_A),
+            sections=[
+                {"title": "W", "steps": [_code_step(["python", "cpp"])]},
+            ],
+        )
+
+    assert not result.isError, text_of(result)
+    [(_, plan)] = _ops(world, "build_course")
+    [built] = cast(list[Any], plan)[0]["steps"][0]["blocks"]
+    assert built["languages"] == ["python", "cpp"]
+    assert built["variants"]["cpp"]["starter_code"] == "int main() {}"
+    assert built["variants"]["cpp"]["tests"][0]["expected_stdout"] == "1"
+
+
+async def test_build_course_refuses_web_in_several_languages(world: World) -> None:
+    """The domain rule: web code cannot be combined with other languages."""
+    token, _ = world.connector_token("lms", *ALL, f"course:{COURSE_A}")
+
+    async with world.session("lms", token) as session:
+        result = await call(
+            session,
+            "build_course",
+            course_id=str(COURSE_A),
+            sections=[
+                {"title": "W", "steps": [_code_step(["web", "cpp"], "web")]},
+            ],
+        )
+
+    assert result.isError
+    assert "cannot have several languages" in text_of(result)
+    assert _ops(world, "build_course") == []

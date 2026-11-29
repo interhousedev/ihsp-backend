@@ -140,7 +140,7 @@ async def test_restoring_an_old_version_makes_pending_changes_equal_the_differen
     }
     assert restored.pending_count == 2
     step_a = await services.get_step_draft.execute(owner, seeded.step_a.step_id)
-    assert step_a.content.blocks[0].markdown == "A1"
+    assert step_a.content.blocks[0].html == "A1"
     assert step_a.status == "changed"
     assert [s.title for s in restored.outline[0].steps if s.badge != "removed"] == [
         "Step A",
@@ -234,7 +234,7 @@ async def test_discarding_the_course_returns_every_part_of_the_draft_to_live(
     assert pending.steps == [] and not pending.outline_changed
     assert discarded.pending_count == 0
     step_a = await services.get_step_draft.execute(owner, seeded.step_a.step_id)
-    assert step_a.content.blocks[0].markdown == "A1"
+    assert step_a.content.blocks[0].html == "A1"
 
 
 async def test_discarding_a_never_published_course_is_refused(
@@ -258,7 +258,7 @@ async def test_discarding_one_step_keeps_the_others_pending(
 
     pending = await services.get_pending_changes.execute(owner, course.id)
     assert reset.status == "unchanged"
-    assert reset.content.blocks[0].markdown == "A1"
+    assert reset.content.blocks[0].html == "A1"
     assert [s.step_id for s in pending.steps] == [seeded.step_b.step_id]
 
 
@@ -294,6 +294,6 @@ async def test_step_diff_shows_live_and_draft_content(
     diff = await services.get_step_diff.execute(owner, seeded.step_a.step_id)
     new_diff = await services.get_step_diff.execute(owner, fresh.step_id)
 
-    assert diff.live is not None and diff.live.blocks[0].markdown == "A1"
-    assert diff.draft.blocks[0].markdown == "A2"
+    assert diff.live is not None and diff.live.blocks[0].html == "A1"
+    assert diff.draft.blocks[0].html == "A2"
     assert new_diff.live is None

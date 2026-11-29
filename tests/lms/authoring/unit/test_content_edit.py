@@ -21,7 +21,7 @@ CONTENT = {
         {
             "id": "b1",
             "type": "text",
-            "markdown": f"![x](/files/{FILE_A}) and /files/{FILE_A}",
+            "html": f"![x](/files/{FILE_A}) and /files/{FILE_A}",
         },
         {
             "id": "b2",
@@ -65,14 +65,14 @@ def test_file_references_are_found_in_any_text_once() -> None:
 def test_content_without_files_has_no_file_ids() -> None:
     """A normal link is not a file reference."""
     assert (
-        extract_file_ids({"title": "x", "blocks": [{"markdown": "https://a.b/files"}]})
+        extract_file_ids({"title": "x", "blocks": [{"html": "https://a.b/files"}]})
         == []
     )
 
 
 def test_block_is_appended_to_a_copy() -> None:
     """MCP additions never change the content they start from."""
-    block = {"type": "text", "markdown": "New"}
+    block = {"type": "text", "html": "New"}
 
     result = with_block_appended(CONTENT, block)
 
