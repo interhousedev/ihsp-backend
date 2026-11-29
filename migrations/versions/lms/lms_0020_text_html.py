@@ -25,6 +25,7 @@ from typing import Any, Final
 import nh3
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "lms_0020_text_html"
@@ -345,19 +346,30 @@ def _to_markdown(block: dict[str, Any]) -> bool:
 def _rewrite(change: Callable[[dict[str, Any]], bool]) -> None:
     """Rewrite the text blocks of every row in batches (keyset on ``id``)."""
     conn = op.get_bind()
-    for table, column, hash_column in _TARGETS:
+    for table_name, column, hash_column in _TARGETS:
+        table = sa.table(
+            table_name,
+            sa.column("id", postgresql.UUID()),
+            sa.column(column, postgresql.JSONB()),
+            sa.column(hash_column, sa.String()),
+            schema="lms",
+        )
+        id_col, content_col, hash_col = (
+            table.c.id,
+            table.c[column],
+            table.c[hash_column],
+        )
         last = None
         while True:
-            rows = conn.execute(
-                # Identifiers come from the constant _TARGETS; values are bound.
-                # nosemgrep: avoid-sqlalchemy-text
-                sa.text(
-                    f"SELECT id, {column} FROM lms.{table} "
-                    "WHERE (CAST(:last AS uuid) IS NULL OR id > CAST(:last AS uuid)) "
-                    f"AND {column}::text LIKE '%\"text\"%' ORDER BY id LIMIT :n"
-                ),
-                {"last": last, "n": _BATCH},
-            ).all()
+            query = (
+                sa.select(id_col, content_col)
+                .where(sa.cast(content_col, sa.Text).like('%"text"%'))
+                .order_by(id_col)
+                .limit(_BATCH)
+            )
+            if last is not None:
+                query = query.where(id_col > last)
+            rows = conn.execute(query).all()
             if not rows:
                 break
             for row_id, content in rows:
@@ -365,24 +377,16 @@ def _rewrite(change: Callable[[dict[str, Any]], bool]) -> None:
                 if _convert(content, change):
                     new_hash = _hash(content)
                     conn.execute(
-                        # Identifiers from the constant _TARGETS; values are bound.
-                        # nosemgrep: avoid-sqlalchemy-text
-                        sa.text(
-                            f"UPDATE lms.{table} SET {column} = "
-                            "CAST(:value AS jsonb) WHERE id = :id"
-                        ),
-                        {"value": json.dumps(content), "id": row_id},
+                        sa.update(table)
+                        .where(id_col == row_id)
+                        .values({column: content})
                     )
                     # Hashes are compared (draft vs live, revision vs draft) to show
                     # "unpublished changes": move every copy of the old hash along.
                     conn.execute(
-                        # Identifiers from the constant _TARGETS; values are bound.
-                        # nosemgrep: avoid-sqlalchemy-text
-                        sa.text(
-                            f"UPDATE lms.{table} SET {hash_column} = :new "
-                            f"WHERE id = :id AND {hash_column} = :old"
-                        ),
-                        {"new": new_hash, "old": old_hash, "id": row_id},
+                        sa.update(table)
+                        .where(id_col == row_id, hash_col == old_hash)
+                        .values({hash_column: new_hash})
                     )
                     conn.execute(
                         sa.text(
@@ -391,7 +395,7 @@ def _rewrite(change: Callable[[dict[str, Any]], bool]) -> None:
                         ),
                         {"new": new_hash, "old": old_hash},
                     )
-            last = str(rows[-1][0])
+            last = rows[-1][0]
 
 
 def upgrade() -> None:
