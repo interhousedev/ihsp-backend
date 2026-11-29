@@ -14,6 +14,8 @@ from app.shared.contracts.auth import (
     AUDIENCE_MCP_ADMIN,
     AUDIENCE_MCP_ADMISSION,
     AUDIENCE_MCP_APP,
+    AUDIENCE_MCP_LIBRARIAN,
+    AUDIENCE_MCP_LIBRARY,
     AUDIENCE_MCP_LMS,
     AUDIENCE_MCP_STUDENT,
     AUDIENCE_MCP_TEACHER,
@@ -31,6 +33,8 @@ MCP_AUDIENCES = frozenset(
         AUDIENCE_MCP_TEACHER,
         AUDIENCE_MCP_APP,
         AUDIENCE_MCP_ADMISSION,
+        AUDIENCE_MCP_LIBRARY,
+        AUDIENCE_MCP_LIBRARIAN,
     }
 )
 EpochLoader = Callable[[UUID], Awaitable[int | None]]

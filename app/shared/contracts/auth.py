@@ -11,6 +11,8 @@ AUDIENCE_MCP_ADMIN = "mcp-admin"
 AUDIENCE_MCP_TEACHER = "mcp-teacher"
 AUDIENCE_MCP_APP = "mcp-app"
 AUDIENCE_MCP_ADMISSION = "mcp-admission"
+AUDIENCE_MCP_LIBRARY = "mcp-library"
+AUDIENCE_MCP_LIBRARIAN = "mcp-librarian"
 
 
 class AccessTokenVerifier(Protocol):
@@ -28,7 +30,16 @@ class ConnectorTokenVerifier(Protocol):
         self,
         token: str,
         *,
-        server: Literal["student", "lms", "admin", "teacher", "app", "admission"],
+        server: Literal[
+            "student",
+            "lms",
+            "admin",
+            "teacher",
+            "app",
+            "admission",
+            "library",
+            "librarian",
+        ],
     ) -> Actor:
         """Return the actor with connector_id and scopes set."""
         ...

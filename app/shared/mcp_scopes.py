@@ -20,8 +20,11 @@ from app.shared.lms_scopes import (
     MODULES_WRITE,
 )
 
-Server = Literal["student", "lms", "admin", "teacher", "app", "admission"]
-SourceServer = Literal["student", "lms", "teacher", "admission"]
+Server = Literal[
+    "student", "lms", "admin", "teacher", "app", "admission", "library", "librarian"
+]
+# Servers whose tools carry their own role rules (`app` serves only `APP_SOURCES`).
+SourceServer = Literal["student", "lms", "teacher", "admission", "library", "librarian"]
 
 # The universal server "app" serves these servers' tools, each name and scope prefixed
 # by its source server (`teacher_get_journal`, `teacher:journal:read`).
@@ -39,6 +42,11 @@ ADMISSION_STAFF_ROLES: Final = frozenset(
     {Role.COUNSELOR, Role.MENTOR, Role.TRANSCRIPT_OFFICER, Role.ADMIN}
 )
 ADMISSION_ROLES: Final = ADMISSION_APPLICANT_ROLES | ADMISSION_STAFF_ROLES
+
+# Library: every signed-in person finds and reads books; librarians (and
+# administrators, as on the librarian HTTP routes) manage the catalogue.
+LIBRARY_ROLES: Final = frozenset(Role)
+LIBRARIAN_ROLES: Final = frozenset({Role.LIBRARIAN, Role.ADMIN})
 
 BASELINE: Final = "baseline"
 RELEASE_2026_11: Final = "2026-11-mcp-1"
@@ -532,6 +540,148 @@ SCOPE_CATALOG: Final[dict[str, tuple[ScopeInfo, ...]]] = {
             since=RELEASE_2026_12_6,
             roles=ADMISSION_STAFF_ROLES,
         ),
+    ),
+    # Every signed-in person: find and read books.
+    "library": (
+        ScopeInfo(
+            "books:read",
+            (
+                "get_library_overview",
+                "get_book",
+                "list_subjects",
+                "list_topics",
+                "list_collections",
+                "get_collection",
+                "get_file_link",
+                "list_reading_lists",
+                "get_reading_list",
+                "my_shelf",
+                "list_annotations",
+                "suggest_books",
+            ),
+        ),
+        ScopeInfo(
+            "books:search",
+            (
+                "search_books",
+                "search_in_book",
+                "search_authors",
+                "search_tags",
+                "semantic_search",
+            ),
+        ),
+        ScopeInfo("pages:read", ("read_pages", "render_page")),
+        ScopeInfo(
+            "shelf:write",
+            ("put_shelf_entry", "remove_shelf_entry", "save_progress"),
+            write=True,
+        ),
+    ),
+    # Librarians and administrators: what the librarian pages can do.
+    "librarian": (
+        ScopeInfo(
+            "catalogue:read",
+            (
+                "get_library_overview",
+                "list_books",
+                "get_book_draft",
+                "render_book_page",
+                "list_reading_lists",
+                "get_reading_list",
+                "list_my_groups",
+                "list_collections",
+                "get_collection",
+                "list_topics",
+                "list_subjects",
+                "list_queue",
+                "get_suggestion",
+                "list_sanctions",
+                "search_external",
+                "get_external_card",
+                "get_external_taxonomies",
+                "get_unilibrary_settings",
+                "list_feeds",
+                "get_field_map",
+                "get_unilibrary_status",
+            ),
+        ),
+        ScopeInfo(
+            "catalogue:write",
+            (
+                "create_book",
+                "update_book",
+                "publish_book",
+                "unpublish_book",
+                "takedown_book",
+            ),
+            write=True,
+        ),
+        ScopeInfo(
+            "files:write",
+            (
+                "attach_book_file",
+                "import_books",
+                "backfill_covers",
+                "backfill_pages",
+                "reindex_library",
+                "reindex_book",
+            ),
+            write=True,
+        ),
+        ScopeInfo(
+            "lists:write",
+            (
+                "create_reading_list",
+                "update_reading_list",
+                "delete_reading_list",
+                "replace_list_entries",
+                "add_book_to_list",
+                "remove_book_from_list",
+                "pin_reading_list",
+                "reorder_reading_lists",
+            ),
+            write=True,
+        ),
+        ScopeInfo(
+            "taxonomy:write",
+            (
+                "create_collection",
+                "update_collection",
+                "delete_collection",
+                "create_topic",
+                "update_topic",
+                "delete_topic",
+                "create_subject",
+                "update_subject",
+                "delete_subject",
+            ),
+            write=True,
+        ),
+        ScopeInfo(
+            "external:write",
+            (
+                "pin_external",
+                "put_unilibrary_settings",
+                "create_feed",
+                "update_feed",
+                "delete_feed",
+                "run_feed_action",
+                "put_field_map",
+            ),
+            write=True,
+        ),
+        ScopeInfo(
+            "moderation:write",
+            (
+                "review_item",
+                "resolve_report",
+                "approve_suggestion",
+                "decide_suggestion",
+                "create_sanction",
+            ),
+            write=True,
+        ),
+        ScopeInfo("stats:read", ("get_library_stats",)),
     ),
 }
 

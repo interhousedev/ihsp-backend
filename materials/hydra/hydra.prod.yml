@@ -213,6 +213,18 @@ webfinger:
       - admission:students:read
       - admission:students:write
       - admission:documents:review
+      - library:books:read
+      - library:books:search
+      - library:pages:read
+      - library:shelf:write
+      - librarian:catalogue:read
+      - librarian:catalogue:write
+      - librarian:files:write
+      - librarian:lists:write
+      - librarian:taxonomy:write
+      - librarian:external:write
+      - librarian:moderation:write
+      - librarian:stats:read
 
 sqa:
   opt_out: true
