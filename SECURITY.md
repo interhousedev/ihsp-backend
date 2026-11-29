@@ -58,6 +58,11 @@ Students and teachers can share a manual notebook or a personal file with a sign
 
 Club photos and videos are served by signed URLs, because an image tag cannot send a Bearer token. Every open re-checks the item and its album: a hidden, reported or deleted item, a deleted album, or an album narrowed to members stops the URL at once. A copied URL still works for anyone who holds it until it expires (one to two hours), and a browser may keep the bytes for 10 minutes; no shared proxy caches them. Passing on such a URL is accepted and out of scope.
 
+## LMS embeds
+
+- **Lessons may frame any https page; approval decides which.** The lesson routes send `frame-src 'self' https:` because administrators approve sites at runtime (`PUT /v1/lms/embed-origins`, roles admin, LMS admin, su; a platform-wide list in `admin.platform_settings`). The CSP is therefore not the boundary: the sanitizer keeps only `<iframe>` with an `https` `src`, `title` and `height` (no `srcdoc`, `sandbox`, `allow` or event attributes), and the player frames an origin only when it is built in (`embed_providers.py`) or on the approved list, always with a sandbox; any other frame is shown as a link. The platform's own origins cannot be approved, because a frame with scripts and its own origin would escape the sandbox.
+- **Approving a site trusts its content for every lesson.** A teacher cannot add origins, only ask an administrator.
+
 ## MCP boundary
 
 - **A media link is a bearer capability.** `get_course_media_link` issues a personal link whose token sits in the URL fragment and is stored only hashed. Anyone holding it can open the media for 5 hours without signing in, and an enrolled student or course staff member can always open it. A signed-in person who is not enrolled is refused, but they can sign out and open the same link within the 5 hours: this is accepted, and treating it as a defect is out of scope. The issuer can pass the link on, and an AI app can too.
@@ -79,6 +84,7 @@ Club photos and videos are served by signed URLs, because an image tag cannot se
 - **A face is biometric data.** The embedding and the photo of a student are kept in `faces.face_profiles` and the files module, shown only to their owner and to the curator or an administrator who set them, and removed with the profile. A face a curator or an administrator sets is locked: the student cannot replace or delete it, only staff can.
 - **A device token is a bearer secret.** An administrator creates an entrance device and sees its `ihsp_dev_` token once; only its SHA-256 is stored, with a short prefix for recognition. Anyone holding the token can ask who is on a photo, so it lives only in the device. Revoking applies to the next request, and each device is rate limited per minute.
 - **Calls and passages are short lived.** What a device sent and who it recognised is kept for 7 days and then purged by `faces.purge_old`; photos sent to `/v1/device/identify` are not stored.
+- **The identification photo is never shown to other users.** The entrance (face) photo is used only for recognition and is visible to its owner and to the staff who set it. A student's profile photo is a separate file; `show_photo` in `id.profile_privacy` (default off) controls only that profile photo and never exposes the identification photo. Other profile sections follow the owner's `show_*` flags, and `discoverable` (default on) decides whether other students may find the student by interests for projects; staff always see everything.
 
 ## Telegram bots and consent
 
