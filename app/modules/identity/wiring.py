@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from app.modules.identity.application.profile_privacy import ProfilePrivacyService
 from app.modules.identity.application.register_ports import CredentialStore
 from app.modules.identity.infrastructure.access_token_verifier import (
     HydraAccessTokenVerifier,
@@ -14,6 +15,10 @@ from app.modules.identity.infrastructure.hydra.factory import build_hydra_admin
 from app.modules.identity.infrastructure.personal_token_verifier import (
     DbPersonalTokenVerifier,
 )
+from app.modules.identity.infrastructure.repositories.profile_privacy_repository import (  # noqa: E501
+    SqlProfilePrivacyDirectory,
+    SqlProfilePrivacyRepository,
+)
 from app.modules.identity.ports.email_sender import EmailSender
 from app.modules.identity.ports.hydra_gateway import HydraGateway
 from app.modules.identity.wiring_auth import AuthServices, build_auth
@@ -24,6 +29,7 @@ from app.shared.contracts.identity import IdentityCommands, IdentityDirectory
 from app.shared.contracts.legal import LegalHooks
 from app.shared.contracts.notify import TelegramSender
 from app.shared.contracts.privacy import ErasureGateway
+from app.shared.contracts.profile_privacy import ProfilePrivacyDirectory
 from app.shared.wiring import ModuleDeps
 
 
@@ -38,6 +44,8 @@ class IdentityModule:
     connector_verifier: DbConnectorTokenVerifier
     personal_token_verifier: DbPersonalTokenVerifier
     erasure: ErasureGateway
+    profile_privacy: ProfilePrivacyService
+    privacy_directory: ProfilePrivacyDirectory
     emis_services: EmisServices | None = None
 
     @property
@@ -110,6 +118,10 @@ def build(
         connector_verifier=auth.connector_verifier,
         personal_token_verifier=auth.personal_token_verifier,
         erasure=erasure,
+        profile_privacy=ProfilePrivacyService(
+            SqlProfilePrivacyRepository(deps.sessionmaker), deps.clock
+        ),
+        privacy_directory=SqlProfilePrivacyDirectory(deps.sessionmaker),
     )
     if academic_enrollment is not None:
         module.attach_emis(

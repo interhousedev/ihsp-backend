@@ -30,7 +30,8 @@ class GetStepDraft(AuthorReadTool[GetStepDraftArgs]):
     name = "get_step_draft"
     description = (
         "Read the DRAFT of one step of this course: title, lock_version and its"
-        " blocks numbered from 1 (text: markdown; test: settings and questions "
+        " blocks numbered from 1 (text: sanitized html; test: settings and "
+        "questions "
         "with options, correct flags and answers; flashcards: cards). Call it "
         "before you change or extend an existing step, and again after a draft-"
         "conflict. Long steps come back shortened (see `note`); pass `block` to"

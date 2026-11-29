@@ -57,6 +57,8 @@ def _item(
         ),
         curator=_person(users, group.curator_id),
         head_student=_person(users, group.head_student_id),
+        homeroom=group.homeroom,
+        students_hidden=group.students_hidden,
     )
 
 
@@ -99,6 +101,8 @@ async def build_group_detail(
         head_student=item.head_student,
         emis_group_id=group.emis_group_id,
         students=rows,
+        homeroom=item.homeroom,
+        students_hidden=item.students_hidden,
     )
 
 

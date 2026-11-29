@@ -70,6 +70,9 @@ from app.modules.admission.application.fit_preferences import FitPreferenceServi
 from app.modules.admission.application.goal_plan import GoalPlanService
 from app.modules.admission.application.goal_plan_suggest import GoalPlanSuggester
 from app.modules.admission.application.honor_suggestions import HonorSuggestionService
+from app.modules.admission.application.interests_draft import (
+    AdmissionInterestsDrafter,
+)
 from app.modules.admission.application.interview import ItemInterviewService
 from app.modules.admission.application.item_grade import ItemGradeService
 from app.modules.admission.application.item_opportunity import ItemOpportunityService
@@ -203,6 +206,7 @@ from app.shared.contracts.embeddings import EmbeddingIndex
 from app.shared.contracts.files import FilesApi
 from app.shared.contracts.identity import IdentityDirectory
 from app.shared.contracts.library import LibraryBookCatalogue
+from app.shared.contracts.profile_privacy import StudentDiscovery
 from app.shared.contracts.web_search import WebSearchApi, WebSearchGateway
 from app.shared.wiring import ModuleDeps
 
@@ -305,6 +309,7 @@ class AdmissionServices:
     kb: KbService
     country_facts: CountryFactsService
     project_ideas: ProjectIdeaService
+    interests_draft: AdmissionInterestsDrafter
     project_helpers: ProjectHelperService
     trajectories: TrajectoryService
     voice_fill: VoiceFillService
@@ -360,6 +365,7 @@ def build(
     studio_admin: PromptStudioAdmin,
     certificates: CertificateDirectory | None = None,
     embeddings: Callable[[], EmbeddingIndex | None] = lambda: None,
+    student_discovery: StudentDiscovery | None = None,
     media_mirror: MediaMirror | None = None,
 ) -> AdmissionServices:
     """Wire the module; without `purpose_consents` they live in process memory."""
@@ -757,6 +763,9 @@ def build(
             curators.can_review,
             deps.rate_limiter,
         ),
+        interests_draft=AdmissionInterestsDrafter(
+            uow_factory, SqlProjectRunRepository(deps.sessionmaker)
+        ),
         project_ideas=ProjectIdeaService(
             SqlProjectRunRepository(deps.sessionmaker),
             access,
@@ -769,6 +778,10 @@ def build(
             web_search=web_search,
             profile_of=profile_of,
             context_of=project_student_context(uow_factory),
+            discovery=student_discovery,
+            reason_of=lambda locale, terms: deps.i18n.t(
+                locale, "admission-project-student-reason", terms=terms
+            ),
         ),
         project_helpers=ProjectHelperService(
             SqlHelperRepository(deps.sessionmaker),

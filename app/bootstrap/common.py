@@ -46,6 +46,7 @@ from app.bootstrap.adapters.composition.shared_platform_search import (
     SharedPlatformSearch,
 )
 from app.bootstrap.adapters.emis_source import make_emis_source
+from app.bootstrap.adapters.external_sources import HttpExternalSourceReader
 from app.bootstrap.adapters.faces import (
     FacesDirectoryAdapter,
     FacesProfilePhotoAdapter,
@@ -91,6 +92,8 @@ from app.bootstrap.adapters.school_knowledge import (
     KnowledgeLookupAdapter,
 )
 from app.bootstrap.adapters.signature_sniffer import SignatureSniffer
+from app.bootstrap.adapters.student_discovery import StudentDiscoveryAdapter
+from app.bootstrap.adapters.student_profile import StudentProfileAdapter
 from app.bootstrap.adapters.telegram import (
     make_default_bot_token,
     make_multi_bot_sender,
@@ -175,6 +178,7 @@ from app.modules.identity.application.student_card import (
     CardLogo,
     StudentCardService,
 )
+from app.modules.identity.application.student_profile import StudentProfiles
 from app.modules.identity.infrastructure.audit_writer import write_audit_events
 from app.modules.identity.infrastructure.hydra.factory import build_hydra_admin
 from app.modules.identity.infrastructure.repositories.card_token_repository import (
@@ -706,6 +710,9 @@ class _Assembler:
             lms.list_catalog if lms else None,
             lms.enroll_in_course if lms else None,
         )
+        certificate_roster = AdmissionCertificatesAdapter(
+            c.certificates.list_types, c.certificates.list_my_entries
+        )
         c.admission = build_admission(
             self.deps,
             membership=AdmissionMembershipAdapter(c.academic.schedule.queries),
@@ -713,9 +720,7 @@ class _Assembler:
             library_books=c.library.bridge.book_catalogue,
             purpose_consents=SqlPurposeConsents(self.deps.sessionmaker),
             staff_directory=AdmissionStaffDirectoryAdapter(c.identity.directory),
-            certificates=AdmissionCertificatesAdapter(
-                c.certificates.list_types, c.certificates.list_my_entries
-            ),
+            certificates=certificate_roster,
             ai=GatewayStructuredAi(NotebookLlm(c.llm, c.settings)) if c.llm else None,
             llm=NotebookLlm(c.llm, c.settings) if c.llm else None,
             files=c.files.public,
@@ -750,7 +755,14 @@ class _Assembler:
             essay_keys=self.essay_key_store,
             studio_admin=AiPromptStudioAdmin(self.prompts.admin),
             embeddings=lambda: self.embedding_index,
+            student_discovery=StudentDiscoveryAdapter(
+                c.identity.privacy_directory,
+                c.identity.directory,
+                AdmissionMembershipAdapter(c.academic.schedule.queries),
+                certificate_roster,
+            ),
         )
+        c.identity.profile_privacy.attach_interests_source(c.admission.interests_draft)
         if c.ai is not None:
             c.ai.bindings.uni_chat = c.admission.uni_chat
             c.ai.bindings.admission = c.admission.assistant
@@ -907,7 +919,11 @@ class _Assembler:
             h5p_store=c.files.storage,
             groups=c.academic.schedule.queries,
             students=c.academic.schedule.queries,
+            runtime_store=c.files.storage,
         )
+        from app.modules.lms.infrastructure.mcp_idempotency import SqlMcpIdempotency
+
+        c.lms_mcp_idempotency = SqlMcpIdempotency(c.sessionmaker)
         # Here, not with the MCP ports: every process serving media links needs it.
         c.lms.learning.redeem_media_grant.bind_connector_check(
             connector_active_check(c)
@@ -926,12 +942,27 @@ class _Assembler:
             files=c.files.public,
             directory=c.identity.directory,
         )
+        c.lms.learning.get_course_landing.bind_certificates(c.course_certificates)
+        profile_reader = StudentProfileAdapter(c)
+        c.student_profiles = StudentProfiles(
+            identity=c.identity.directory,
+            privacy=c.identity.privacy_directory,
+            showcase=profile_reader,
+            standing=profile_reader,
+        )
+        github_token = c.settings.github.token
+        drive_key = c.settings.google.drive_api_key
+        c.external_sources = HttpExternalSourceReader(
+            github_token=github_token.get_secret_value() if github_token else None,
+            drive_api_key=drive_key.get_secret_value() if drive_key else None,
+        )
         review = c.lms.learning.ai_review
         if review is not None and c.llm is not None:
             review.bind_model(
                 GatewayAiReviewModel(llm=c.llm, settings=c.settings),
                 GatewayAiReviewWeb(c.ai.web_search) if c.ai is not None else None,
             )
+            review.bind_sources(c.external_sources)
 
     def build_library(self) -> None:
         """Library: books, materials and the UniLibrary base; before notebooks."""

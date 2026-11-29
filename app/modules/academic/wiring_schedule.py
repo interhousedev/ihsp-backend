@@ -51,6 +51,11 @@ from app.modules.academic.application.schedule.get_subject_people import (
 from app.modules.academic.application.schedule.get_teacher_timetable import (
     GetTeacherTimetable,
 )
+from app.modules.academic.application.schedule.group_directory import (
+    GetDirectoryGroup,
+    ListDirectoryGroups,
+    SetStudentsHidden,
+)
 from app.modules.academic.application.schedule.import_confirm import ImportConfirm
 from app.modules.academic.application.schedule.import_preview import ImportPreview
 from app.modules.academic.application.schedule.list_curated_groups import (
@@ -129,6 +134,9 @@ class ScheduleServices:
     get_my_curriculum: GetMyCurriculum
     list_groups: ListGroups
     list_curated_groups: ListCuratedGroups
+    list_directory_groups: ListDirectoryGroups
+    get_directory_group: GetDirectoryGroup
+    set_students_hidden: SetStudentsHidden
     list_subjects: ListSubjects
     create_subject: CreateSubject
     update_subject: UpdateSubject
@@ -200,6 +208,9 @@ def assemble_schedule(
         get_my_curriculum=GetMyCurriculum(uow_factory, clock),
         list_groups=ListGroups(uow_factory, identity),
         list_curated_groups=ListCuratedGroups(uow_factory, identity),
+        list_directory_groups=ListDirectoryGroups(uow_factory, identity),
+        get_directory_group=GetDirectoryGroup(uow_factory, identity),
+        set_students_hidden=SetStudentsHidden(uow_factory, identity),
         list_subjects=ListSubjects(uow_factory),
         create_subject=CreateSubject(uow_factory),
         update_subject=UpdateSubject(uow_factory),

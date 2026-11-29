@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     from app.modules.files.wiring import FilesServices
     from app.modules.flashcards.wiring import FlashcardsServices
     from app.modules.identity.application.student_card import StudentCardService
+    from app.modules.identity.application.student_profile import StudentProfiles
     from app.modules.identity.wiring import IdentityModule
     from app.modules.knowledge.wiring import KnowledgeServices
     from app.modules.legal.wiring import LegalServices
@@ -48,6 +49,7 @@ if TYPE_CHECKING:
     from app.modules.lms.application.authoring.add_blocks_from_questions import (
         QuestionBlocks,
     )
+    from app.modules.lms.ports.mcp_idempotency import McpIdempotency
     from app.modules.lms.wiring import LmsModule
     from app.modules.lms.wiring_lesson_ai import LessonAiServices
     from app.modules.mail.wiring import MailServices
@@ -57,6 +59,7 @@ if TYPE_CHECKING:
     from app.modules.onboarding.wiring import OnboardingServices
     from app.modules.posts.wiring import PostsServices
     from app.modules.privacy.wiring import PrivacyServices
+    from app.shared.contracts.external_sources import ExternalSourceReader
     from app.shared.contracts.lms import LmsAiTools
     from app.shared.contracts.mcp_academic import McpAcademicTools
     from app.shared.contracts.mcp_calls import McpCallLog
@@ -104,6 +107,7 @@ class Container:
     admission: "AdmissionServices" = NOT_BUILT
     certificates: "CertificatesServices" = NOT_BUILT
     course_certificates: "CourseCertificates" = NOT_BUILT
+    student_profiles: "StudentProfiles" = NOT_BUILT
     knowledge: "KnowledgeServices" = NOT_BUILT
     feedback: "FeedbackServices" = NOT_BUILT
     legal: "LegalServices" = NOT_BUILT
@@ -127,6 +131,8 @@ class Container:
     mcp_learning_tools: "McpLearningRecordTools | None" = None
     mcp_files_courses_tools: "McpFilesCoursesTools" = NOT_BUILT
     lms_ai_tools: "LmsAiTools | None" = None
+    lms_mcp_idempotency: "McpIdempotency | None" = None
+    external_sources: "ExternalSourceReader | None" = None
     lms_lesson_ai: "LessonAiServices" = NOT_BUILT
     lms_authoring: "QuestionBlocks" = NOT_BUILT
     closers: list[Callable[[], Awaitable[None]]] = field(default_factory=list)

@@ -1,4 +1,6 @@
-"""Use cases of the onboarding wizard."""
+"""Use cases of the onboarding wizard and the ecosystem welcome tour."""
+
+from datetime import datetime
 
 from app.modules.onboarding.domain.steps import Onboarding, Progress, plan
 from app.modules.onboarding.ports.gateways import EmisCertificateImport, FaceGate
@@ -85,3 +87,39 @@ class RefreshEmisCertificates:
             window_seconds=REFRESH_WINDOW_SECONDS,
         )
         await self._importer.refresh(actor.user_id)
+
+
+class GetWelcomeTour:
+    """When the caller finished the welcome tour (None: not yet)."""
+
+    def __init__(self, *, uow_factory: UowFactory) -> None:
+        """Store the dependencies."""
+        self._uow_factory = uow_factory
+
+    async def execute(self, actor: Actor) -> datetime | None:
+        """Return the completion time of any signed-in user."""
+        async with self._uow_factory() as uow:
+            progress = await uow.progress.get(actor.user_id)
+        return progress.welcome_completed_at if progress else None
+
+
+class CompleteWelcomeTour:
+    """The user finished or skipped the welcome tour; the first time counts."""
+
+    def __init__(self, *, uow_factory: UowFactory, clock: Clock) -> None:
+        """Store the dependencies."""
+        self._uow_factory = uow_factory
+        self._clock = clock
+
+    async def execute(self, actor: Actor) -> datetime:
+        """Mark the tour done (idempotent) and return the completion time."""
+        now = self._clock.now()
+        async with self._uow_factory() as uow:
+            progress = await uow.progress.get(actor.user_id)
+            if progress is None:
+                progress = Progress(actor.user_id, created_at=now)
+            if progress.welcome_completed_at is None:
+                progress.welcome_completed_at = now
+                await uow.progress.save(progress)
+                await uow.commit()
+            return progress.welcome_completed_at

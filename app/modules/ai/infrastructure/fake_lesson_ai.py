@@ -1,10 +1,12 @@
-"""Fake answers of the lesson AI (tutor reply, coach reply, video checks)."""
+"""Fake answers of the lesson AI (tutor, coach, video checks, translations)."""
 
+import json
 import re
 from typing import Any
 
 _PART = re.compile(r'<part number="(\d+)">(.*?)</part>', re.S)
 _LESSON = re.compile(r'<lesson title="([^"]*)">', re.S)
+_FIELDS = re.compile(r"<fields>\n(.*)\n</fields>", re.S)
 
 
 def build_lesson_ai_document(
@@ -61,4 +63,13 @@ def build_lesson_ai_document(
             for i, (_, body) in enumerate(parts[:3])
         ]
         return {"checks": checks, "cards": cards}
+    if schema_name == "lms_translation":
+        text = str(messages[-1]["content"]) if messages else ""
+        found = _FIELDS.search(text)
+        items = json.loads(found.group(1)) if found else []
+        return {
+            "fields": [
+                {"key": item["key"], "text": f"(fake) {item['text']}"} for item in items
+            ]
+        }
     return None

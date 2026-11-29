@@ -56,6 +56,7 @@ RELEASE_2026_12_3: Final = "2026-12-mcp-3"  # student: clubs
 RELEASE_2026_12_4: Final = "2026-12-mcp-4"  # student: learning record
 RELEASE_2026_12_5: Final = "2026-12-mcp-5"  # teacher: homework review
 RELEASE_2026_12_6: Final = "2026-12-mcp-6"  # admission: the whole server
+RELEASE_2026_12_7: Final = "2026-12-mcp-7"  # teacher: question bank, certificates
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,6 +255,11 @@ SCOPE_CATALOG: Final[dict[str, tuple[ScopeInfo, ...]]] = {
                 "course_progress",
                 "get_attempt",
                 "list_ai_review_submissions",
+                "read_external_source",
+                "get_translations",
+                "get_block_variants",
+                "list_badge_templates",
+                "list_course_badges",
             ),
         ),
         ScopeInfo(
@@ -268,6 +274,16 @@ SCOPE_CATALOG: Final[dict[str, tuple[ScopeInfo, ...]]] = {
                 "remove_staff",
                 "set_access",
                 "override_score",
+                "save_translations",
+                "review_translations",
+                "draft_translations",
+                "save_block_variant",
+                "delete_block_variant",
+                "review_block_variant",
+                "draft_course_badge",
+                "create_course_badge",
+                "update_course_badge",
+                "delete_course_badge",
             ),
             write=True,
         ),
@@ -289,12 +305,18 @@ SCOPE_CATALOG: Final[dict[str, tuple[ScopeInfo, ...]]] = {
                 "move_block",
                 "move_question",
                 "update_block",
+                "update_blocks",
                 "delete_block",
                 "update_question",
                 "delete_question",
                 "build_course",
                 "generate_course_draft",
                 "generate_lesson",
+                "upload_asset",
+                "set_code_tests",
+                "set_video_checkpoints",
+                "delete_section",
+                "add_question_blocks_from_bank",
             ),
             write=True,
         ),
@@ -387,6 +409,48 @@ SCOPE_CATALOG: Final[dict[str, tuple[ScopeInfo, ...]]] = {
             ("review_homework_submission", "clear_homework_review"),
             write=True,
             since=RELEASE_2026_12_5,
+        ),
+        ScopeInfo(
+            "question-bank:read",
+            (
+                "list_bank_topics",
+                "list_curriculum_topics",
+                "list_bank_questions",
+                "draw_bank_questions",
+            ),
+            since=RELEASE_2026_12_7,
+        ),
+        ScopeInfo(
+            "question-bank:write",
+            (
+                "create_bank_questions",
+                "update_bank_question",
+                "set_bank_question_visibility",
+                "delete_bank_question",
+            ),
+            write=True,
+            since=RELEASE_2026_12_7,
+        ),
+        ScopeInfo(
+            "certificates:read",
+            (
+                "get_course_certificate_settings",
+                "list_certificate_templates",
+                "list_course_certificates",
+            ),
+            since=RELEASE_2026_12_7,
+        ),
+        ScopeInfo(
+            "certificates:write",
+            (
+                "update_course_certificate_settings",
+                "create_certificate_template",
+                "update_certificate_template",
+                "issue_course_certificates",
+                "revoke_course_certificate",
+            ),
+            write=True,
+            since=RELEASE_2026_12_7,
         ),
     ),
     "admission": (
@@ -747,6 +811,17 @@ RELEASES: Final[tuple[ScopeRelease, ...]] = (
         server="admission",
         scopes=tuple(info.scope for info in SCOPE_CATALOG["admission"]),
         summary_key="mcp-release-2026-12-mcp-6",
+    ),
+    ScopeRelease(
+        id=RELEASE_2026_12_7,
+        server="teacher",
+        scopes=(
+            "question-bank:read",
+            "question-bank:write",
+            "certificates:read",
+            "certificates:write",
+        ),
+        summary_key="mcp-release-2026-12-mcp-7",
     ),
 )
 

@@ -52,7 +52,10 @@ from app.modules.certificates.infrastructure.orm.course_certificate import (
     IssuedCourseCertificateRow,
 )
 from app.shared.clock import Clock, local_today
-from app.shared.contracts.course_certificates import CourseCertificateFacts
+from app.shared.contracts.course_certificates import (
+    CertificateTierInfo,
+    CourseCertificateFacts,
+)
 from app.shared.contracts.files import FilePurpose, FilesApi, FileScope
 from app.shared.contracts.identity import IdentityDirectory
 from app.shared.ids import new_id
@@ -138,6 +141,22 @@ class CourseCertificates:
         await self.require_manager(user_id, course_id)
         async with self._uow() as uow:
             return to_settings(course_id, await uow.settings(course_id))
+
+    async def course_tiers(self, course_id: UUID) -> list[CertificateTierInfo]:
+        """Return the levels of an enabled course certificate (the course page)."""
+        async with self._uow() as uow:
+            settings = to_settings(course_id, await uow.settings(course_id))
+        if not settings.enabled:
+            return []
+        return [
+            CertificateTierInfo(
+                key=t.key,
+                label=dict(t.label),
+                min_pct=t.min_pct,
+                require_optional=t.require_optional,
+            )
+            for t in settings.tiers
+        ]
 
     async def put_settings(
         self, user_id: UUID, course_id: UUID, raw: dict[str, Any]
@@ -543,6 +562,12 @@ class CourseCertificates:
         async with self._uow() as uow:
             courses = [row.course_id for row in await uow.enabled_courses()]
         return sum([await self._issue_course(c) for c in courses])
+
+    async def list_issued_for(self, user_id: UUID) -> list[IssuedCertificate]:
+        """Return the learner's already issued, unrevoked certificates (read-only)."""
+        async with self._uow() as uow:
+            issued = [to_issued(r) for r in await uow.issued_of_user(user_id)]
+        return [c for c in issued if c.revoked_at is None]
 
     async def list_issued(
         self, user_id: UUID, course_id: UUID

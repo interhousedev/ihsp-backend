@@ -3,7 +3,12 @@
 from collections.abc import Sequence
 from typing import Any
 
-from app.modules.lms.domain.learning.ai_review import SCHEMA_NAME, ReviewAnswer
+from app.modules.lms.domain.learning.ai_review import (
+    SCHEMA_NAME,
+    SOURCES_SCHEMA_NAME,
+    ReviewAnswer,
+    SourceRequest,
+)
 from app.modules.notebooks.domain.artifacts.strict import to_strict_schema
 from app.settings import Settings
 from app.shared.actor import Actor
@@ -23,6 +28,7 @@ from pydantic import ValidationError
 
 _OUTPUT_TOKENS = 3000
 _WEB_HITS = 5
+_SOURCES_TOKENS = 800
 
 
 class GatewayAiReviewModel:
@@ -58,6 +64,27 @@ class GatewayAiReviewModel:
             return ReviewAnswer.model_validate(done["data"])
         except ValidationError as exc:
             raise AiInvalidOutputError(support_details=SCHEMA_NAME) from exc
+
+    async def request_sources(
+        self, *, system: str, messages: Sequence[dict[str, object]]
+    ) -> SourceRequest:
+        """One strict JSON call for the next linked files to read."""
+        profile = self.settings.ai_profile(AiTask.LMS_AI_REVIEW)
+        done: dict[str, Any] = await self.llm.complete_json(
+            model=profile.model,
+            system=system,
+            messages=list(messages),
+            schema_name=SOURCES_SCHEMA_NAME,
+            schema=to_strict_schema(SourceRequest),
+            max_tokens=profile.output_tokens(_SOURCES_TOKENS),
+            provider=profile.provider(require_parameters=True),
+            timeout_seconds=float(self.settings.notebooks.llm_timeout_seconds),
+            tuning=profile.tuning,
+        )
+        try:
+            return SourceRequest.model_validate(done["data"])
+        except ValidationError as exc:
+            raise AiInvalidOutputError(support_details=SOURCES_SCHEMA_NAME) from exc
 
     async def finalize(self, source: str) -> str | None:
         """Fence the server-built source; repair it only when it is invalid."""

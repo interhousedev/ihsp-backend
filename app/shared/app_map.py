@@ -85,6 +85,15 @@ APP_MAP: Final[tuple[Destination, ...]] = (
         "davomat посещаемость attendance",
     ),
     _d(
+        "sp-groups",
+        "sp",
+        "/groups/",
+        _ALL,
+        ("Guruhlar", "Группы", "Groups"),
+        "guruh guruhlar группа группы класс group groups kurator куратор староста "
+        "homeroom xona аудитория",
+    ),
+    _d(
         "sp-subjects",
         "sp",
         "/subjects/",
@@ -242,6 +251,24 @@ APP_MAP: Final[tuple[Destination, ...]] = (
         _ST,
         ("Hisob (iht.id)", "Аккаунт (iht.id)", "Account (iht.id)"),
         "hisob akkaunt аккаунт account profile profil профиль",
+    ),
+    _d(
+        "sp-profile-privacy",
+        "sp",
+        "/profile/",
+        _ST,
+        ("Profil maxfiyligi", "Приватность профиля", "Profile privacy"),
+        "maxfiylik махфийлик приватность privacy profil профиль foto фото "
+        "qiziqishlar интересы interests discoverable loyiha проект idea",
+    ),
+    _d(
+        "sp-student-profile",
+        "sp",
+        "/students/view/",
+        _ALL,
+        ("Talaba profili", "Профиль студента", "Student profile"),
+        "talaba profili профиль студента ученика student profile portfolio "
+        "портфолио sertifikat сертификаты certificates",
     ),
     # - - - Staff app - - -
     _d(
@@ -453,6 +480,31 @@ APP_MAP: Final[tuple[Destination, ...]] = (
         _AD,
         ("Fanlar", "Предметы", "Subjects"),
         "fanlar fan предметы предмет subjects",
+    ),
+    _d(
+        "admin-lms-runtimes",
+        "admin",
+        "/lms-runtimes/",
+        _AD,
+        ("Kod muhitlari", "Среды выполнения кода", "Code runtimes"),
+        "runtime runtimes pyodide clang webr wasm среда выполнения kod muhiti",
+    ),
+    _d(
+        "admin-exam-templates",
+        "admin",
+        "/exam-templates/",
+        _AD,
+        ("Imtihon shablonlari", "Шаблоны экзаменов", "Exam templates"),
+        "sat ap exam template jinja desmos imtihon shablon шаблон экзамена",
+    ),
+    _d(
+        "admin-lms-embed-origins",
+        "admin",
+        "/lms-embed-origins/",
+        _AD,
+        ("Ruxsat etilgan saytlar", "Разрешённые сайты", "Approved embed sites"),
+        "embed iframe origin turbowarp scratch sayt joylash встраивание сайты "
+        "approved embed sites",
     ),
     _d(
         "admin-rooms",
@@ -729,6 +781,15 @@ APP_MAP: Final[tuple[Destination, ...]] = (
         _ALL,
         ("Seanslar", "Сессии", "Sessions"),
         "seans seanslar сессии сессия sessions devices qurilmalar logout chiqish выйти",
+    ),
+    _d(
+        "id-welcome",
+        "id",
+        "/welcome/",
+        _ALL,
+        ("Ekotizim boʻylab sayohat", "Знакомство с экосистемой", "Welcome tour"),
+        "welcome tour xush kelibsiz sayohat tanishuv знакомство тур экскурсия "
+        "ekotizim экосистема ecosystem introduction kirish обзор overview",
     ),
     _d(
         "id-activity",

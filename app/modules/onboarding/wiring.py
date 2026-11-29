@@ -4,7 +4,9 @@ from dataclasses import dataclass
 
 from app.modules.onboarding.application.onboarding import (
     CompleteCertificatesStep,
+    CompleteWelcomeTour,
     GetOnboarding,
+    GetWelcomeTour,
     RefreshEmisCertificates,
 )
 from app.modules.onboarding.infrastructure.uow import SqlOnboardingUnitOfWork
@@ -20,6 +22,8 @@ class OnboardingServices:
     get_onboarding: GetOnboarding
     complete_certificates: CompleteCertificatesStep
     refresh_emis: RefreshEmisCertificates
+    get_welcome: GetWelcomeTour
+    complete_welcome: CompleteWelcomeTour
 
 
 def build(
@@ -40,6 +44,8 @@ def build(
         refresh_emis=RefreshEmisCertificates(
             importer=importer, limiter=deps.rate_limiter
         ),
+        get_welcome=GetWelcomeTour(uow_factory=factory),
+        complete_welcome=CompleteWelcomeTour(uow_factory=factory, clock=deps.clock),
     )
 
 

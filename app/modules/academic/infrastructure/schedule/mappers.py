@@ -87,6 +87,8 @@ def group_to_entity(row: GroupRow) -> Group:
         head_student_id=row.head_student_id,
         status=cast(Any, row.status),
         hidden=row.hidden,
+        homeroom=row.homeroom,
+        students_hidden=row.students_hidden,
     )
 
 
@@ -107,6 +109,8 @@ def group_apply(row: GroupRow, group: Group) -> None:
     row.head_student_id = group.head_student_id
     row.status = group.status
     row.hidden = group.hidden
+    row.homeroom = group.homeroom
+    row.students_hidden = group.students_hidden
 
 
 def group_new_row(group: Group) -> GroupRow:

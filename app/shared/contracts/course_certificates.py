@@ -62,3 +62,21 @@ class CourseCertificateFacts(Protocol):
     async def can_manage(self, user_id: UUID, course_id: UUID) -> bool:
         """Return whether the user may edit the course (and so its certificates)."""
         ...
+
+
+@dataclass(frozen=True, slots=True)
+class CertificateTierInfo:
+    """A certificate level of a course as learners see it before enrolling."""
+
+    key: str
+    label: dict[str, str]
+    min_pct: int | None
+    require_optional: bool = False
+
+
+class CourseCertificateTiers(Protocol):
+    """The certificate levels of a course; implemented by the certificates module."""
+
+    async def course_tiers(self, course_id: UUID) -> list[CertificateTierInfo]:
+        """Return the levels in order; empty when the certificate is switched off."""
+        ...

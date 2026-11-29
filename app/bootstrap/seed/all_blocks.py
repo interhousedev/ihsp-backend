@@ -20,6 +20,7 @@ from app.interfaces.mcp.lms.blocks import (
 from app.modules.lms.domain.authoring.enums import Visibility
 from app.modules.lms.domain.authoring.errors import SlugTakenError
 from app.shared.actor import Actor, Role
+from app.shared.rich_text import markdown_to_html
 
 import structlog
 
@@ -54,7 +55,7 @@ def _stages() -> list[tuple[str, list[tuple[str, dict[str, Any]]]]]:
         (
             "Чтение и практика",
             [
-                ("Теория: уравнения", build_text_block(LESSON_TEXT)),
+                ("Теория: уравнения", build_text_block(markdown_to_html(LESSON_TEXT))),
                 ("Тест: уравнения", build_test_block(None, QUESTIONS)),
                 ("Карточки: термины", build_flashcards_block(CARDS)),
             ],
@@ -104,7 +105,7 @@ def _stages() -> list[tuple[str, list[tuple[str, dict[str, Any]]]]]:
                     "Программирование: вывод числа",
                     {
                         "type": "code",
-                        "language": "python",
+                        "runtime": "python",
                         "instructions": "Print 42.",
                         "starter": "print(0)\n",
                         "solution": "print(42)\n",

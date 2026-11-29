@@ -15,6 +15,7 @@ from app.modules.ai.application.tools.lms_common import (
 )
 from app.modules.ai.domain.errors import ToolFailedError
 from app.shared.i18n.core import I18nCore
+from app.shared.rich_text import html_to_text
 
 FULL_CHARS = 10_000  # a step whose blocks fit in this is shown in full
 TEXT_CUT = 1_500
@@ -77,11 +78,11 @@ def model_block(
     kind = str(block.get("type"))
     shown: dict[str, Any] = {"block": number, "type": kind}
     if kind == "text":
-        markdown = str(block.get("markdown") or "")
-        cut = markdown if text_cut is None else markdown[:text_cut]
-        shown["markdown"] = cut
-        if len(cut) < len(markdown):
-            shown.update(shortened=True, chars=len(markdown))
+        html = str(block.get("html") or "")
+        cut = html if text_cut is None else html[:text_cut]
+        shown["html"] = cut
+        if len(cut) < len(html):
+            shown.update(shortened=True, chars=len(html))
     elif kind == "video":
         shown.update(url=block.get("url"), caption=block.get("caption") or "")
     elif kind == "test":
@@ -219,7 +220,8 @@ def block_line(i18n: I18nCore, locale: str, block: dict[str, Any]) -> str:
     """Return one approval card line that sums up a built block."""
     kind = block.get("type")
     if kind == "text":
-        lines = first_lines(str(block.get("markdown") or ""), lines=1, chars=120)
+        text = html_to_text(str(block.get("html") or ""))
+        lines = first_lines(text, lines=1, chars=120)
         preview = lines[0] if lines else ""
         return i18n.t(locale, "ai-item-text", preview=preview)
     if kind == "video":

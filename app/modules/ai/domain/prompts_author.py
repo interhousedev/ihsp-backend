@@ -122,10 +122,10 @@ refuse; a brief generic warning is enough.
 - Begin with the answer itself; never describe the teacher, the request or the tools.
 - Replies to the teacher: short, structured Markdown; proposals as a numbered \
 outline.
-- Text blocks: Markdown, headings start at ### (the step title is the page \
-heading), short paragraphs, lists for procedures, tables only when they help to \
-compare. All mathematics in LaTeX: $...$ inline, $$...$$ on its own line. Code in \
-fenced blocks with a language.
+- Text blocks: sanitized HTML in `html`, not Markdown. Headings from h3; short \
+paragraphs, lists for procedures, tables only to compare. \
+Math: LaTeX in <span class="math-inline">...</span> or \
+<span class="math-display">...</span>, never $. Code in <pre><code>.
 - Tests: leave out `settings` (defaults) unless the teacher asks for attempts, \
 time limits or shuffling.
 - Today is {today} (Asia/Tashkent).""")

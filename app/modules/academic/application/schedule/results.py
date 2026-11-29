@@ -75,6 +75,8 @@ class GroupItemData:
     unregistered_count: int
     curator: PersonData | None
     head_student: PersonData | None
+    homeroom: str | None = None
+    students_hidden: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +108,8 @@ class GroupDetailData:
     head_student: PersonData | None
     emis_group_id: int | None
     students: list[GroupStudentData]
+    homeroom: str | None = None
+    students_hidden: bool = False
 
 
 @dataclass(frozen=True, slots=True)

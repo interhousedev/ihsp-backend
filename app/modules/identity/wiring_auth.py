@@ -588,7 +588,10 @@ def build_auth(
         ),
         accept_logout=accept_logout,
         route_login_request=RouteLoginRequest(
-            hydra=hydra, login_info=login_info, id_url=settings.urls.id
+            hydra=hydra,
+            login_info=login_info,
+            id_url=settings.urls.id,
+            lms_url=settings.urls.lms,
         ),
         route_consent_request=RouteConsentRequest(
             hydra=hydra, auto_accept=auto_accept, id_url=settings.urls.id
