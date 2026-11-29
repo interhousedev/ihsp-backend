@@ -271,6 +271,7 @@ EXPECTED_TABLES = {
     "library.book_plans",
     "library.lesson_item_refs",
     "library.item_stats",
+    "library.item_chunks",
     # vectors (1)
     "vectors.embeddings",
     # dashboard (1)
@@ -335,10 +336,10 @@ EXPECTED_TABLES = {
 
 
 def test_metadata_contains_every_table_of_the_models_readme() -> None:
-    """spec -> Models plus the later modules (306 tables)."""
+    """spec -> Models plus the later modules (307 tables)."""
     actual = {table.fullname for table in Base.metadata.tables.values()}
 
-    assert len(EXPECTED_TABLES) == 306
+    assert len(EXPECTED_TABLES) == 307
     assert actual == EXPECTED_TABLES
 
 
