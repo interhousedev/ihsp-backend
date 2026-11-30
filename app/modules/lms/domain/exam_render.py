@@ -331,8 +331,34 @@ def _script(code: str, question_id: str, parent_origin: str) -> str:
     )
 
 
-def _document(body: str, script: str, title: str) -> str:
-    tag = f"<script>{script}</script>"
+# KaTeX for the ``math-inline``/``math-display`` holders of ``markdown_to_html``:
+# the LMS serves its own copy under /katex/ (apps/lms/scripts/copy-katex.mjs in
+# iht-web, CORS for the opaque frame) and the options are the player's
+# MATH_OPTIONS (packages/ui use-katex.ts) without throwing: bad TeX stays as text.
+KATEX_PATH: Final = "/katex"
+_MATH: Final = """(function(){var K=window.katex;if(!K)return;
+document.querySelectorAll('span.math-inline,span.math-display').forEach(function(el){
+try{K.render(el.textContent||'',el,{throwOnError:false,trust:false,strict:'ignore',
+maxSize:50,maxExpand:1000,output:'htmlAndMathml',
+displayMode:el.classList.contains('math-display')});}catch(e){}});})();"""
+
+
+def has_math(body: str) -> bool:
+    """Return whether the rendered body holds a math span for KaTeX."""
+    return "math-inline" in body or "math-display" in body
+
+
+def _math_tags(assets_origin: str) -> str:
+    base = Markup.escape(assets_origin.rstrip("/") + KATEX_PATH)
+    return (
+        f'<link rel="stylesheet" href="{base}/katex.min.css">'
+        f'<script src="{base}/katex.min.js"></script>'
+        f"<script>{_MATH}</script>"
+    )
+
+
+def _document(body: str, script: str, title: str, head: str = "") -> str:
+    tag = f"{head}<script>{script}</script>"
     lowered = body.lower()
     if "<html" in lowered:
         at = lowered.rfind("</body>")
@@ -346,14 +372,25 @@ def _document(body: str, script: str, title: str) -> str:
 
 
 def exam_document(
-    body: str, *, question_id: str, parent_origin: str, title: str = ""
+    body: str,
+    *,
+    question_id: str,
+    parent_origin: str,
+    title: str = "",
+    assets_origin: str | None = None,
 ) -> str:
     """Return the frame document: the rendered body plus the answer bridge.
 
     A full document (``<html>``) gets the bridge before ``</body>``; a fragment is
-    wrapped in a minimal page with a mobile viewport.
+    wrapped in a minimal page with a mobile viewport. A body with math loads the
+    LMS copy of KaTeX (``assets_origin``, the parent origin by default) and
+    renders it before the bridge runs.
     """
-    return _document(body, _script(_BRIDGE, question_id, parent_origin), title)
+    origin = assets_origin or parent_origin
+    math = _math_tags(origin) if has_math(body) else ""
+    return _document(
+        body, _script(_BRIDGE, question_id, parent_origin), title, head=math
+    )
 
 
 def fallback_document(*, question_id: str, parent_origin: str) -> str:
@@ -366,6 +403,7 @@ def render_question(
     context: Mapping[str, Any],
     *,
     parent_origin: str,
+    assets_origin: str | None = None,
 ) -> str:
     """Render one question into its frame document (ExamRenderError on error)."""
     body = render_body(template, context)
@@ -374,4 +412,5 @@ def render_question(
         question_id=str(context["question"]["id"]),
         parent_origin=parent_origin,
         title=str(context["exam"]["title"]),
+        assets_origin=assets_origin,
     )

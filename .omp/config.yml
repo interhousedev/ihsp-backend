@@ -1,0 +1,3 @@
+task:
+  maxConcurrency: 2
+  workerThreads: 2
