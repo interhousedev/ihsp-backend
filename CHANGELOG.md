@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.18.1] - 2026-11-30
+
+### Fixed
+
+- Code runtimes load again on the LMS host: the edge nginx routes `/v1/lms/runtimes/` to the api and compresses WebAssembly and WebR's extensionless files.
+- The exam frame renders math with KaTeX (the same build the LMS ships under `/katex/`) and signs the question number in its URL.
+
 ## [1.18.0] - 2026-11-30
 
 Migrations `identity_0021`, `identity_0022`, `academic_0021`, `library_0007`, `legal_0005`, `onboarding_0002` and `lms_0016` to `lms_0024` run forward only (`lms_0020` converts text blocks to sanitized HTML). Hydra lists the new library, librarian, question-bank and certificates scopes; the deploy ships the updated `hydra.prod.yml`.
