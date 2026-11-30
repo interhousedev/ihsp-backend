@@ -129857,6 +129857,44 @@
         ]
       }
     },
+    "/v1/admission/org-media/{name}": {
+      "get": {
+        "description": "Redirect to a presigned URL of one mirrored logo or cover.",
+        "operationId": "admission_get_org_media",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 72,
+              "pattern": "^[0-9a-f]{64}\\.(png|jpg|webp|gif)$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Org Media",
+        "tags": [
+          "admission"
+        ]
+      }
+    },
     "/v1/admission/orgs": {
       "get": {
         "description": "Every organization.",

@@ -614,7 +614,7 @@ services:
       IHSP_STORAGE_ORIGIN: ${IHSP_S3__PUBLIC_ENDPOINT_URL:?}
       # connect-src / img-src of the CSP header (script-src is a per-page <meta> in the image)
       CSP_CONNECT_SRC: "'self' https://api.${DOMAIN} ${IHSP_S3__PUBLIC_ENDPOINT_URL:?}"
-      CSP_IMG_SRC: "'self' data: blob: ${IHSP_S3__PUBLIC_ENDPOINT_URL:?}"
+      CSP_IMG_SRC: "'self' data: blob: https://api.${DOMAIN} ${IHSP_S3__PUBLIC_ENDPOINT_URL:?}"
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]

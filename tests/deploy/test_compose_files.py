@@ -268,6 +268,7 @@ def test_prod_web_csp_allows_the_api_and_the_storage_origin(
     assert env["CSP_CONNECT_SRC"].startswith("'self'")
     assert env["IHSP_STORAGE_ORIGIN"] in env["CSP_CONNECT_SRC"]
     assert env["IHSP_STORAGE_ORIGIN"] in env["CSP_IMG_SRC"]
+    assert "https://api.ihsu.uz" in env["CSP_IMG_SRC"]
 
 
 def test_local_web_csp_allows_the_plain_http_api_and_storage(

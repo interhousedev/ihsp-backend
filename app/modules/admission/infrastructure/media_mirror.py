@@ -237,4 +237,12 @@ def build_media_mirror(settings: object) -> HttpS3MediaMirror:
         bucket=s3.bucket,
         acl=settings.admission.media_acl,  # type: ignore[attr-defined]
     )
-    return HttpS3MediaMirror(put, f"{s3.public_endpoint_url.rstrip('/')}/{s3.bucket}")
+    # Stored URLs point at the API route that redirects to a presigned GET: the
+    # bucket is private (the provider ignores public-read ACLs).
+    api = settings.urls.api  # type: ignore[attr-defined]
+    return HttpS3MediaMirror(put, media_route_base(api))
+
+
+def media_route_base(api_url: str) -> str:
+    """Return `<api>/v1`: `<base>/<key>` is the media route of an object key."""
+    return f"{api_url.rstrip('/')}/v1"

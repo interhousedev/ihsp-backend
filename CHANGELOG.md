@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.18.2] - 2026-11-30
+
+### Fixed
+
+- LMS course covers, banners and badge images load again: the web apps' `img-src` allows the API origin, whose image routes redirect to presigned storage URLs.
+- Admission logos and covers load again: the storage provider ignores public-read ACLs, so mirrored images are served by `GET /v1/admission/org-media/{name}`, which redirects to a presigned URL; stored URLs point at that route.
+
 ## [1.18.1] - 2026-11-30
 
 ### Fixed
