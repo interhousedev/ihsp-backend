@@ -8,6 +8,7 @@ from app.modules.identity.infrastructure.orm.mcp_call_log import McpCallLogRow
 from app.modules.identity.infrastructure.orm.mcp_connector import McpConnector
 from app.modules.identity.infrastructure.orm.mcp_scope_offer import McpScopeOffer
 from app.modules.identity.infrastructure.orm.personal_token import PersonalTokenRow
+from app.modules.identity.infrastructure.orm.profile_privacy import ProfilePrivacyRow
 from app.modules.identity.infrastructure.orm.session import Session
 from app.modules.identity.infrastructure.orm.telegram_link import TelegramLink
 from app.modules.identity.infrastructure.orm.user import User
@@ -20,6 +21,7 @@ __all__ = [
     "McpScopeOffer",
     "PasskeyRow",
     "PersonalTokenRow",
+    "ProfilePrivacyRow",
     "StudentCardQrTokenRow",
     "Session",
     "TelegramLink",

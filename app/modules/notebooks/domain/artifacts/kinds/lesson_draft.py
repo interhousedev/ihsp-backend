@@ -58,6 +58,7 @@ from app.shared.contracts.lms_blocks import (
     build_question,
     build_step_content,
 )
+from app.shared.rich_text import html_to_text, markdown_to_html
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
@@ -271,7 +272,7 @@ def _text_block(raw: LessonBlockOut, number: int, report: _Report) -> Block | No
             f"block {number}: remove the placeholder {placeholder!r} and write the text"
         )
         return None
-    return TextBlockInput(markdown=markdown)
+    return TextBlockInput(html=markdown_to_html(markdown))
 
 
 def _build_block(
@@ -327,7 +328,7 @@ def _check_text(built: list[_Built], report: _Report) -> None:
     if not texts:
         report.hard.append("the lesson needs at least one text block with the lesson")
         return
-    if sum(len(block.markdown) for block in texts) < MIN_TEXT_CHARS:
+    if sum(len(html_to_text(block.html)) for block in texts) < MIN_TEXT_CHARS:
         report.hard.append(
             f"the lesson text is too short: write at least {MIN_TEXT_CHARS} characters"
         )

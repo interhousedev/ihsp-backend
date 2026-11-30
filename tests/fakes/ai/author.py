@@ -27,6 +27,7 @@ from app.shared.contracts.lms import (
     LmsStepText,
 )
 from app.shared.ids import new_id
+from app.shared.rich_text import markdown_to_html
 from tests.fakes.notebooks.assistant import (
     FakeNotebook,
     FakeNotebooksCommands,
@@ -232,7 +233,12 @@ class FakeCourseWorld:
                 if existing is None and section is not None and not dry_run:
                     blocks = []
                     if add_briefs and step_in.get("brief"):
-                        blocks.append({"type": "text", "markdown": step_in["brief"]})
+                        blocks.append(
+                            {
+                                "type": "text",
+                                "html": markdown_to_html(step_in["brief"]),
+                            }
+                        )
                     step = self.add_step(course, section, step_in["title"], *blocks)
                     step.via = "ai" if via_ai else "ui"
                     created_steps.append(

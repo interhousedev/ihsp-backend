@@ -188,7 +188,7 @@ async def test_the_page_marks_new_and_changed_steps_since_the_last_visit(
         maker,
         course,
         [
-            ("s1", content("Intro", text_block(markdown="Rewritten."))),
+            ("s1", content("Intro", text_block(html="Rewritten."))),
             ("s2", old_s2.content),
             *STEPS[2:],
             ("s4", content("Extra", text_block())),

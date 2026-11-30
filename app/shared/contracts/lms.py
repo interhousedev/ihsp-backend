@@ -130,6 +130,22 @@ class LmsDraftCommands(Protocol):
         """Add a block to a step (at the end, or at `position`)."""
         ...
 
+    async def apply_block_ops(
+        self,
+        actor: Actor,
+        step_id: UUID,
+        ops: list[dict[str, Any]],
+        *,
+        dry_run: bool,
+        input_errors: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Add/update/delete/move blocks of a draft step in one save, all or nothing.
+
+        Each op is `{op, block_id?, block?, position?}` with the block in the LMS
+        shape. Returns `{applied, replayed, diff, errors, ...}`; nothing publishes.
+        """
+        ...
+
     async def add_question(
         self,
         actor: Actor,
@@ -490,8 +506,14 @@ class LmsCourseOps(Protocol):
         visibility: str | None,
         cover_file_id: UUID | None,
         clear_cover: bool,
+        language: str | None = None,
+        languages: Sequence[str] | None = None,
     ) -> dict[str, Any]:
-        """Change visibility and/or the cover (``clear_cover`` removes it)."""
+        """Change visibility, the cover (``clear_cover`` removes it) and languages.
+
+        ``language`` is the source language and ``languages`` the translation
+        languages, validated as in the settings page; omitted ones stay.
+        """
         ...
 
     async def list_staff(self, actor: Actor, course_id: UUID) -> list[dict[str, Any]]:

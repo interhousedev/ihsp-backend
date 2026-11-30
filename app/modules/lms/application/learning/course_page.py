@@ -23,6 +23,7 @@ from app.modules.lms.application.learning.views import (
     LearningOutlineStepView,
     LearningPersonRefView,
 )
+from app.modules.lms.application.media_urls import media_urls
 from app.modules.lms.domain.access_rules import AccessState, Audience
 from app.modules.lms.domain.engagement.errors import SectionLockedError
 from app.modules.lms.domain.learning.access import EDIT, ordered_permissions
@@ -43,6 +44,12 @@ from app.shared.clock import Clock
 from app.shared.contracts.identity import IdentityDirectory, UserRef
 
 
+def offered_languages(course: LearningCourse) -> list[str]:
+    """Return the source language first, then the other offered languages."""
+    others = [lang for lang in course.languages if lang != course.language]
+    return [course.language, *dict.fromkeys(others)]
+
+
 def course_card(
     course: LearningCourse,
     version: LiveVersion | None,
@@ -56,7 +63,7 @@ def course_card(
         slug=course.slug,
         title=course.title,
         description=course.description,
-        cover_url=f"/files/{course.cover_file_id}" if course.cover_file_id else None,
+        cover_url=media_urls().course(course.id, "cover", course.cover_file_id),
         steps_count=len(access.visible(version.manifest.step_ids())) if version else 0,
         progress_pct=progress_pct,
         visibility="invite" if course.visibility == "invite" else "public",
@@ -138,6 +145,7 @@ class CoursePageBuilder:
             points_total=number(points.total),
             points_earned=number(points.earned) if enrollment else None,
             contact=await self._contact(uow, course.id, audience, signed_in=True),
+            languages=offered_languages(course),
         )
 
     async def build_guest(
@@ -166,6 +174,7 @@ class CoursePageBuilder:
             points_total=number(points.total),
             points_earned=None,
             contact=await self._contact(uow, course.id, audience, signed_in=False),
+            languages=offered_languages(course),
         )
 
     async def _mastery_locked(

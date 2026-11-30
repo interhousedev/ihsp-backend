@@ -31,13 +31,17 @@ from app.modules.academic.domain.marks.sync import (
 )
 from app.modules.academic.domain.schedule.student import Student
 from app.modules.academic.domain.schedule.subject import Subject
+from app.modules.lms.application.learning.views import LearningCoursePageView
 from app.modules.lms.domain.authoring.enums import Visibility
 from app.modules.lms.domain.authoring.errors import SlugTakenError
+from app.modules.lms.wiring_authoring import AuthoringServices
+from app.modules.lms.wiring_learning import LearningServices
 from app.shared.actor import SYSTEM_ACTOR, Actor, Role
 from app.shared.base_error import ConflictError
 from app.shared.clock import local_today
 from app.shared.contracts.academic import LessonRef
 from app.shared.contracts.emis import EmisMark, EmisMarkType, EmisSubjectRatings
+from app.shared.rich_text import markdown_to_html
 
 import structlog
 
@@ -320,12 +324,8 @@ async def _seed_flashcards(container: Container, student_id: UUID) -> None:
     )
 
 
-async def _seed_course(container: Container, world: ReviewWorld) -> None:
-    """Publish the review course, enrol the student and open its first step."""
-    authoring = container.lms.authoring
-    creator = Actor(
-        user_id=world.lms_id, roles=frozenset({Role.LMS_CREATOR, Role.TEACHER})
-    )
+async def _create_course(authoring: AuthoringServices, creator: Actor) -> None:
+    """Create, fill and publish the review course unless it already exists."""
     try:
         course = await authoring.create_course.execute(
             creator,
@@ -334,28 +334,48 @@ async def _seed_course(container: Container, world: ReviewWorld) -> None:
             visibility=Visibility.PUBLIC,
         )
     except SlugTakenError:
-        course = None
-    if course is not None:
-        commands = authoring.draft_commands
-        section = await commands.create_section(
-            creator, course.id, "Basics", via_mcp=False
+        return
+    commands = authoring.draft_commands
+    section = await commands.create_section(creator, course.id, "Basics", via_mcp=False)
+    blocks = [
+        ("What is a derivative", build_text_block(markdown_to_html(LESSON_TEXT))),
+        ("Check yourself", build_test_block(None, QUESTIONS)),
+        ("Flash cards", build_flashcards_block(CARDS)),
+    ]
+    for title, block in blocks:
+        step = await commands.create_step(
+            creator, course.id, section["id"], title, via_mcp=False
         )
-        blocks = [
-            ("What is a derivative", build_text_block(LESSON_TEXT)),
-            ("Check yourself", build_test_block(None, QUESTIONS)),
-            ("Flash cards", build_flashcards_block(CARDS)),
-        ]
-        for title, block in blocks:
-            step = await commands.create_step(
-                creator, course.id, section["id"], title, via_mcp=False
+        await commands.add_block(creator, UUID(step["step_id"]), block, via_mcp=False)
+    draft = await authoring.get_course_draft.execute(creator, course.id)
+    await authoring.publish_course.execute(
+        creator, course.id, draft_seq=draft.draft_seq, note="First version"
+    )
+
+
+async def _open_first_steps(
+    learning: LearningServices, student: Actor, page: LearningCoursePageView
+) -> None:
+    """Mark the first step of each section, and its text/video blocks, viewed."""
+    for section_view in page.outline:
+        for step_view in section_view.steps[:1]:
+            await learning.mark_step_viewed.execute(student, step_view.step_id)
+            opened = await learning.get_step_view.execute(
+                student, page.id, step_view.step_id
             )
-            await commands.add_block(
-                creator, UUID(step["step_id"]), block, via_mcp=False
-            )
-        draft = await authoring.get_course_draft.execute(creator, course.id)
-        await authoring.publish_course.execute(
-            creator, course.id, draft_seq=draft.draft_seq, note="First version"
-        )
+            for block_view in opened.blocks:
+                if block_view.type in ("text", "video"):
+                    await learning.mark_step_viewed.execute(
+                        student, step_view.step_id, block_view.id
+                    )
+
+
+async def _seed_course(container: Container, world: ReviewWorld) -> None:
+    """Publish the review course, enrol the student and open its first step."""
+    creator = Actor(
+        user_id=world.lms_id, roles=frozenset({Role.LMS_CREATOR, Role.TEACHER})
+    )
+    await _create_course(container.lms.authoring, creator)
     learning = container.lms.learning
     student = Actor(user_id=world.student_id, roles=frozenset({Role.STUDENT}))
     page = await learning.get_course_page.execute(student, COURSE_SLUG)
@@ -366,9 +386,7 @@ async def _seed_course(container: Container, world: ReviewWorld) -> None:
                 course_id=page.id, user_id=world.student_id, via="self"
             )
             await uow.commit()
-    for section_view in page.outline:
-        for step_view in section_view.steps[:1]:
-            await learning.mark_step_viewed.execute(student, step_view.step_id)
+    await _open_first_steps(learning, student, page)
     log.info("seed_review_course", slug=COURSE_SLUG)
 
 

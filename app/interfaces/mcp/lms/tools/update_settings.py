@@ -39,8 +39,27 @@ def register(kit: ToolKit) -> None:
         clear_cover: Annotated[
             bool, Field(description="True removes the cover.")
         ] = False,
+        language: Annotated[
+            str | None,
+            Field(
+                default=None,
+                max_length=8,
+                description="Source language of the course: uz, ru or en.",
+            ),
+        ] = None,
+        languages: Annotated[
+            list[str] | None,
+            Field(
+                default=None,
+                max_length=3,
+                description=(
+                    "Translation languages (uz, ru, en); replaces the list, "
+                    "[] removes all."
+                ),
+            ),
+        ] = None,
     ) -> dict[str, Any]:
-        """Change course visibility and cover; omitted fields stay as they are."""
+        """Change visibility, cover and languages; omitted fields stay as they are."""
         actor = current_actor()
         await ensure_course(kit, actor, course_id)
         return await kit.deps.lms_ops.update_settings(
@@ -49,4 +68,6 @@ def register(kit: ToolKit) -> None:
             visibility=visibility,
             cover_file_id=cover_file_id,
             clear_cover=clear_cover,
+            language=language,
+            languages=languages,
         )

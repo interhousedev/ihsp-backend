@@ -12,5 +12,7 @@
   "onboarding-app-staff": "Teachers",
   "onboarding-app-lms": "Courses",
   "onboarding-app-library": "Library",
-  "onboarding-app-admin": "Administration"
+  "onboarding-app-admin": "Administration",
+  "onboarding-welcome-tour": "<b>What you get</b>\n• My school: timetable, grades and attendance, homework, rating, groups, profile\n• Courses: online courses and lessons\n• Library: books and reading lists\n• Flashcards and notebooks for revision\n• The assistant, here and on the web\nOpen the welcome tour for a quick look.",
+  "onboarding-btn-welcome-tour": "Open the welcome tour"
 }

@@ -27,6 +27,7 @@ class SqlProgressRepository:
             created_at=row.created_at,
             certificates_prompt_done_at=row.certificates_prompt_done_at,
             completed_at=row.completed_at,
+            welcome_completed_at=row.welcome_completed_at,
         )
 
     async def save(self, progress: Progress) -> None:
@@ -35,6 +36,7 @@ class SqlProgressRepository:
             "user_id": progress.user_id,
             "certificates_prompt_done_at": progress.certificates_prompt_done_at,
             "completed_at": progress.completed_at,
+            "welcome_completed_at": progress.welcome_completed_at,
             "created_at": progress.created_at,
         }
         stmt = insert(OnboardingProgressRow).values(values)

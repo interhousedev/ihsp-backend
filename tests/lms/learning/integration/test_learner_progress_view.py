@@ -79,18 +79,24 @@ async def test_a_new_step_has_nothing_passed_and_shows_its_points(
     assert (quiz_view.points_total, quiz_view.points_earned) == (3.0, 0.0)
 
 
-async def test_a_text_block_is_passed_once_the_step_is_viewed(
+async def test_a_text_block_is_passed_once_the_block_is_seen(
     maker: async_sessionmaker[AsyncSession],
     learning: LearningServices,
     student: Actor,
 ) -> None:
-    """Text steps pass by viewing them, as in the sidebar's green check."""
+    """Opening the step is not enough: the text block passes once it is seen."""
     course = await mixed_course(maker, learning, student)
     step = course.step("mixed")
 
     await learning.mark_step_viewed.execute(student, step.step_id)
+    opened = await learning.get_step_view.execute(student, course.id, step.step_id)
+    await learning.mark_step_viewed.execute(student, step.step_id, block_id="t1")
     view = await learning.get_step_view.execute(student, course.id, step.step_id)
 
+    unseen = opened.blocks[0]
+    assert isinstance(unseen, LearningTextBlockView)
+    assert unseen.passed is False
+    assert (opened.blocks_total, opened.blocks_passed) == (3, 0)
     text = view.blocks[0]
     assert isinstance(text, LearningTextBlockView)
     assert text.passed is True

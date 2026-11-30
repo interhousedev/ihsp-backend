@@ -2,6 +2,7 @@
 
 from app.modules.lms.infrastructure.orm.ai_review import AiReviewSession
 from app.modules.lms.infrastructure.orm.badge import BadgeAward
+from app.modules.lms.infrastructure.orm.code_draft import CodeDraftRow
 from app.modules.lms.infrastructure.orm.course_staff import CourseStaff
 from app.modules.lms.infrastructure.orm.engagement import (
     EngagementProfile,
@@ -40,6 +41,7 @@ SPECS: tuple[PersonalTable, ...] = (
     PersonalTable(ReviewItem, E, owner="user_id", note="engagement"),
     PersonalTable(XpEvent, E, owner="user_id", note="engagement"),
     PersonalTable(LevelMark, E, owner="user_id", note="engagement"),
+    PersonalTable(CodeDraftRow, E, owner="user_id", note="unsaved code"),
 )
 
 

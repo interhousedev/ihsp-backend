@@ -25,6 +25,9 @@ H5P_POINTS = Decimal(1)
 # self-reported and unverified: a pass completes the block but earns no points,
 # and so never counts toward a certificate score.
 WIDGET_POINTS = Decimal(0)
+# A code block graded on the server (``grading="isolated"``) has a verified
+# score, so it earns points like an H5P block.
+ISOLATED_CODE_POINTS = Decimal(1)
 
 
 def block_max_points(block: TestBlock) -> Decimal:
@@ -63,6 +66,8 @@ def scored_block_max_points(
         return exam_max_points(block)
     if isinstance(block, H5PBlock):
         return H5P_POINTS
+    if isinstance(block, CodeBlock) and block.grading == "isolated":
+        return ISOLATED_CODE_POINTS
     if isinstance(block, CodeBlock | HtmlBlock):
         return WIDGET_POINTS
     return sum_points(
@@ -73,6 +78,8 @@ def scored_block_max_points(
 def scored_earned_points(stored: Mapping[str, Any] | None, total: Decimal) -> Decimal:
     """Return the points a stored H5P, widget or interactive video result earned."""
     if not stored:
+        return Decimal(0)
+    if stored.get("kind") == "widget" and not stored.get("verified"):
         return Decimal(0)
     if stored.get("kind") in ("h5p", "widget", "exam"):
         share = Decimal(str(stored.get("pct", 0))) / 100

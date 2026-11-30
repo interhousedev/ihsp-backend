@@ -16,7 +16,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.modules.notebooks.domain.artifacts.course_text import (
-    clean_lesson_markdown,
     strip_ref_labels,
 )
 from app.shared.contracts.lms_blocks import (
@@ -37,6 +36,7 @@ from app.shared.contracts.lms_blocks import (
     outline_sections,
 )
 from app.shared.contracts.teacher_ai import QuestionItem
+from app.shared.rich_text import html_to_text
 
 from pydantic import ValidationError
 
@@ -193,7 +193,7 @@ def deck_to_blocks(content: dict[str, Any]) -> Converted:
 
 
 def clean_draft(draft: StepDraftInput) -> StepDraftInput:
-    """The draft with clean Markdown and texts (the author may have edited them).
+    """The draft with clean HTML and texts (the author may have edited them).
 
     Raises:
         BlockInputError: A block is empty once the labels are removed.
@@ -201,10 +201,10 @@ def clean_draft(draft: StepDraftInput) -> StepDraftInput:
     blocks: list[BlockInput] = []
     for block in draft.blocks:
         if isinstance(block, TextBlockInput):
-            markdown = clean_lesson_markdown(block.markdown)
-            if not markdown:
+            html = strip_ref_labels(block.html).strip()
+            if not html_to_text(html):
                 raise BlockInputError("a text block has no text")
-            blocks.append(TextBlockInput(markdown=markdown))
+            blocks.append(TextBlockInput(html=html))
         elif isinstance(block, FlashcardsBlockInput):
             cards = [
                 FlashcardInput(front=_line(c.front), back=_line(c.back))

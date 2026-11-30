@@ -6,7 +6,7 @@ render is cached in process memory by revision id (LMS-14, step 5 of the design)
 """
 
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Final, Literal
@@ -28,6 +28,7 @@ from app.modules.lms.domain.step_content import (
     InteractiveVideoBlock,
     StepContent,
     TestBlock,
+    video_complete,
 )
 from app.modules.lms.domain.student_render import render_step
 
@@ -132,11 +133,19 @@ class RenderedRevision:
     test_points: Mapping[str, Decimal]
     scored_points: Mapping[str, Decimal]
     review_block_ids: tuple[str, ...] = ()
+    optional_video_ids: tuple[str, ...] = ()
+    # The files the revision may show (``StepRevision.file_ids``), e.g. text images.
+    file_ids: frozenset[UUID] = frozenset()
 
     @property
     def gradable_block_ids(self) -> tuple[str, ...]:
-        """Return the tests, H5P blocks, interactive videos and AI reviews."""
-        return (*self.test_block_ids, *self.scored_points, *self.review_block_ids)
+        """Return the tests, H5P blocks, interactive videos and AI reviews.
+
+        A video without a required question is not gradable: it never holds a
+        step back (there is nothing the student must answer).
+        """
+        scored = (b for b in self.scored_points if b not in self.optional_video_ids)
+        return (*self.test_block_ids, *scored, *self.review_block_ids)
 
     @property
     def points_total(self) -> Decimal:
@@ -144,7 +153,9 @@ class RenderedRevision:
         return sum_points((*self.test_points.values(), *self.scored_points.values()))
 
 
-def render_revision(revision_id: UUID, content: StepContent) -> RenderedRevision:
+def render_revision(
+    revision_id: UUID, content: StepContent, file_ids: Iterable[UUID] = ()
+) -> RenderedRevision:
     """Render a revision for students (no correct answers, no explanations)."""
     rendered = render_step(content, revision_id=str(revision_id))
     return RenderedRevision(
@@ -173,6 +184,12 @@ def render_revision(revision_id: UUID, content: StepContent) -> RenderedRevision
         review_block_ids=tuple(
             block.id for block in content.blocks if isinstance(block, AiReviewBlock)
         ),
+        optional_video_ids=tuple(
+            block.id
+            for block in content.blocks
+            if isinstance(block, InteractiveVideoBlock) and video_complete(block, ())
+        ),
+        file_ids=frozenset(file_ids),
     )
 
 

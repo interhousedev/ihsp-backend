@@ -1,0 +1,5 @@
+{
+  "lms-exam-template-not-found": "There is no exam template for this exam type and device.",
+  "lms-exam-template-invalid": "The exam template cannot be saved: check its syntax, size and parameters.",
+  "lms-exam-params-invalid": "The exam template parameters do not match the template."
+}

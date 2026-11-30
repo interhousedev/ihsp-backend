@@ -3,12 +3,35 @@
 import copy
 import hashlib
 import json
+import math
 import secrets
-from collections.abc import Iterator
-from typing import Annotated, Literal
+from collections.abc import Collection, Iterator
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from app.modules.lms.domain.embed_providers import (
+    EmbedUrlError,
+    normalize_embed,
+    normalize_frame_origin,
+    normalize_iframes,
+)
+from app.modules.lms.domain.exam_templates import (
+    MAX_PARAMS,
+    MAX_STRING_PARAM,
+    PARAM_NAME,
+)
+from app.modules.lms.domain.runtimes import (
+    MAX_MEMORY_MB,
+    MAX_TIME_LIMIT_MS,
+    MIN_MEMORY_MB,
+    MIN_TIME_LIMIT_MS,
+    check_limits,
+    runtime,
+)
+from app.shared.contracts.lms_blocks import CodeGrading, CodeRuntime, ValidateFormat
+from app.shared.rich_text import sanitize_html
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 ShowAnswers = Literal["never", "after_submit", "after_pass", "after_last_attempt"]
 QuestionType = Literal[
@@ -167,6 +190,13 @@ class Question(BaseModel):
     random: RandomSpec | None = None
     formula: FormulaSpec | None = None
     code: CodeSpec | None = None
+    # An exam question's reading passage: sanitized HTML shown in its own pane.
+    passage: str = Field(default="", max_length=50_000)
+
+    @field_validator("passage")
+    @classmethod
+    def _sanitize_passage(cls, value: str) -> str:
+        return sanitize_html(value) if value.strip() else ""
 
 
 class TestConfig(BaseModel):
@@ -185,11 +215,16 @@ class TestConfig(BaseModel):
 
 
 class TextBlock(BaseModel):
-    """A markdown text block."""
+    """A rich text block: HTML, sanitized on validation (``rich_text``)."""
 
     id: str = ""
     type: Literal["text"] = "text"
-    markdown: str = ""
+    html: str = ""
+
+    @field_validator("html")
+    @classmethod
+    def _sanitize(cls, value: str) -> str:
+        return normalize_iframes(sanitize_html(value))
 
 
 class TestBlock(BaseModel):
@@ -224,8 +259,8 @@ class CaptionTrack(BaseModel):
 class VideoBlock(BaseModel):
     """A video: a link (YouTube, Vimeo, direct file) or an uploaded file.
 
-    ``captions`` are WebVTT tracks; players show them on native video only
-    (embedded YouTube/Vimeo players use their own captions).
+    ``captions`` are uploaded WebVTT tracks: a native video plays them as
+    ``<track>``s, over a YouTube/Vimeo embed the page draws them as an overlay.
     """
 
     id: str = ""
@@ -289,25 +324,95 @@ class H5PBlock(BaseModel):
         return self
 
 
+class InteractionOption(Option):
+    """An answer option of an interactive video question, with its own feedback."""
+
+    feedback: str = Field(default="", max_length=1000)
+
+
 class Interaction(BaseModel):
-    """A pause of an interactive video: a question, a note or a link."""
+    """A pause of an interactive video: a question, a note or a link.
+
+    ``required`` questions count toward completing the block; ``pause`` stops the
+    video at ``at_sec`` (otherwise the checkpoint shows while it keeps playing).
+    """
 
     id: str = ""
     at_sec: float = Field(ge=0, le=24 * 3600)
     kind: InteractionKind = "question"
     text: str = Field(default="", max_length=2000)
-    options: list[Option] = Field(default_factory=list, max_length=10)
+    options: list[InteractionOption] = Field(default_factory=list, max_length=10)
     multiple: bool = False
     url: str = Field(default="", max_length=2000)
     points: float = Field(default=1.0, ge=0, le=100)
+    required: bool = True
+    pause: bool = True
+    feedback_correct: str = Field(default="", max_length=1000)
+    feedback_incorrect: str = Field(default="", max_length=1000)
 
     @model_validator(mode="after")
     def _kind_fields(self) -> "Interaction":
-        """Only questions keep options; a link URL must be http(s) when set."""
+        """Only questions keep options, feedback and ``required``.
+
+        A link URL must be http(s) when set.
+        """
         if self.url and not self.url.startswith(("https://", "http://")):
             raise ValueError("an interactive video link needs an http(s) URL")
         if self.kind != "question":
             self.options = []
+            self.required = False
+            self.feedback_correct = ""
+            self.feedback_incorrect = ""
+        return self
+
+
+def _check_uuid(value: str | None, message: str) -> None:
+    """Raise ``ValueError(message)`` unless the value is a UUID."""
+    try:
+        UUID(value or "")
+    except ValueError as exc:
+        raise ValueError(message) from exc
+
+
+class VideoCaption(BaseModel):
+    """A WebVTT caption track of an interactive video: an upload or an https URL."""
+
+    lang: CaptionLang
+    label: str = Field(min_length=1, max_length=60)
+    file_id: str | None = None
+    url: str = Field(default="", max_length=2000)
+    default: bool = False
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "VideoCaption":
+        """Exactly one of an uploaded `lms_captions` file and an https URL."""
+        if self.file_id:
+            _check_uuid(self.file_id, "a caption track needs a valid file_id")
+            self.url = ""
+        elif not self.url.startswith("https://"):
+            raise ValueError("a caption track needs a file_id or an https url")
+        else:
+            self.file_id = None
+        return self
+
+
+class VideoTranscript(BaseModel):
+    """A transcript of an interactive video in one language: text or a file."""
+
+    lang: CaptionLang
+    text: str = Field(default="", max_length=100_000)
+    file_id: str | None = None
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "VideoTranscript":
+        """Exactly one of the text and an uploaded file."""
+        if self.file_id:
+            _check_uuid(self.file_id, "a transcript needs a valid file_id")
+            self.text = ""
+        elif not self.text.strip():
+            raise ValueError("a transcript needs text or a file_id")
+        else:
+            self.file_id = None
         return self
 
 
@@ -321,27 +426,49 @@ class InteractiveVideoBlock(BaseModel):
     file_id: str | None = None
     caption: str = Field(default="", max_length=500)
     interactions: list[Interaction] = Field(default_factory=list, max_length=100)
+    captions: list[VideoCaption] = Field(default_factory=list, max_length=3)
+    transcripts: list[VideoTranscript] = Field(default_factory=list, max_length=3)
 
     @model_validator(mode="after")
     def _source_and_order(self) -> "InteractiveVideoBlock":
-        """Same source rules as a video.
+        """Same source rules as a video; one caption and transcript per language.
 
-        Interactions keep the author's order (the editor matches server ids by
-        position); the player sorts them by ``at_sec``.
+        Interactions keep the author's order and their server-assigned ids; the
+        player sorts them by ``at_sec``.
         """
         if self.source == "upload":
-            try:
-                UUID(self.file_id or "")
-            except ValueError as exc:
-                raise ValueError("an uploaded video needs a valid file_id") from exc
+            _check_uuid(self.file_id, "an uploaded video needs a valid file_id")
             self.url = ""
         else:
             self.file_id = None
+        for name, items in (
+            ("caption", self.captions),
+            ("transcript", self.transcripts),
+        ):
+            langs = [item.lang for item in items]
+            if len(set(langs)) != len(langs):
+                raise ValueError(f"a video has at most one {name} per language")
+        if sum(track.default for track in self.captions) > 1:
+            raise ValueError("a video has at most one default caption track")
         return self
 
 
+def video_complete(block: InteractiveVideoBlock, answered: Collection[str]) -> bool:
+    """Return True when every required question of the block has an answer.
+
+    Answering is enough: a wrong answer still completes the checkpoint (the score
+    shows correctness). Optional questions and notes never block completion.
+    """
+    return all(
+        item.id in answered
+        for item in block.interactions
+        if item.kind == "question" and item.required
+    )
+
+
 ExamKind = Literal["sat", "ap", "custom"]
-Calculator = Literal["none", "scientific", "graphing"]
+Calculator = Literal["none", "scientific", "graphing", "desmos"]
+ExamResults = Literal["full", "score", "none"]
 EXAM_QUESTION_TYPES = frozenset({"single", "multiple", "number", "text", "free"})
 
 
@@ -397,54 +524,210 @@ class ExamBlock(BaseModel):
     calculator: Calculator = "none"
     sections: list[ExamSection] = Field(default_factory=list, max_length=6)
     scaling: ExamScaling | None = None
+    # Values of the exam template's parameters (``show_desmos`` and the like);
+    # checked against the template's schema when the step is saved.
+    template_params: dict[str, bool | str | float] = Field(default_factory=dict)
+    # Rules of the sitting (custom exams set them; SAT and AP keep the defaults).
+    # ``break_sec``: an optional break offered between sections (0: none).
+    break_sec: int = Field(default=0, ge=0, le=3600)
+    # False: a question is locked once a later question of the module is answered.
+    allow_back: bool = True
+    shuffle_questions: bool = False
+    shuffle_options: bool = False
+    # full: scores and the review; score: scores only; none: neither.
+    results: ExamResults = "full"
+    max_attempts: int = Field(default=1, ge=1, le=10)
 
-
-CodeLanguage = Literal["python", "javascript", "sql"]
+    @field_validator("template_params")
+    @classmethod
+    def _template_params(
+        cls, value: dict[str, bool | str | float]
+    ) -> dict[str, bool | str | float]:
+        """At most 32 well-named values; texts up to 2000 characters."""
+        if len(value) > MAX_PARAMS:
+            raise ValueError(f"at most {MAX_PARAMS} template parameters")
+        for name, item in value.items():
+            if not PARAM_NAME.match(name):
+                raise ValueError(f"bad template parameter name: {name}")
+            if isinstance(item, str) and len(item) > MAX_STRING_PARAM:
+                raise ValueError(f"template parameter {name} is too long")
+            if isinstance(item, float) and not math.isfinite(item):
+                raise ValueError(f"template parameter {name} is not finite")
+        return value
 
 
 class CodeTest(BaseModel):
-    """A test of a code block; hidden tests show only their name to students."""
+    """A test of a code block.
+
+    ``code`` is an assertion script (JavaScript, SQL, Python and the like);
+    ``stdin`` and ``expected_stdout`` make an input/output test (C, C++ and any
+    runtime with standard input). Hidden tests show only their name to students,
+    and in isolated grading are not sent to the browser at all.
+    """
 
     id: str = ""
     name: str = Field(default="", max_length=200)
     code: str = Field(default="", max_length=5000)
+    stdin: str = Field(default="", max_length=10_000)
+    expected_stdout: str = Field(default="", max_length=10_000)
     hidden: bool = False
 
 
+class WebFiles(BaseModel):
+    """The starter files of a web preview exercise."""
+
+    html: str = Field(default="", max_length=20_000)
+    css: str = Field(default="", max_length=20_000)
+    js: str = Field(default="", max_length=20_000)
+
+
+MAX_JSON_SCHEMA_CHARS = 20_000
+MULTI_LANGUAGE_EXCLUDED: frozenset[str] = frozenset({"web", "validate"})
+
+
+class CodeVariant(BaseModel):
+    """The starter code, solution and tests of one language of a code block."""
+
+    starter_code: str = Field(default="", max_length=20_000)
+    solution: str = Field(default="", max_length=20_000)
+    tests: list[CodeTest] = Field(default_factory=list, max_length=30)
+
+
 class CodeBlock(BaseModel):
-    """A runnable code panel with starter code, an author solution and tests."""
+    """A runnable code panel: a runtime profile, starter code, a solution and tests.
+
+    ``time_limit_ms`` and ``memory_mb`` take the runtime's defaults when omitted
+    and may not exceed its maximums. ``grading="isolated"`` (server-side, private
+    tests) is allowed only for runtimes that support it.
+
+    ``languages`` (optional) lets the learner pick one of several runtimes;
+    ``runtime`` is the default and always one of them. ``variants`` holds the
+    starter code, solution and tests of the other languages; the default
+    language keeps the block's own ``starter``, ``solution`` and ``tests`` unless
+    a variant overrides them. A block without ``languages`` has one language.
+    """
 
     id: str = ""
     type: Literal["code"] = "code"
-    language: CodeLanguage = "python"
+    runtime: CodeRuntime = "python"
     instructions: str = Field(default="", max_length=5000)
     starter: str = Field(default="", max_length=20_000)
     solution: str = Field(default="", max_length=20_000)
     tests: list[CodeTest] = Field(default_factory=list, max_length=30)
-    time_limit_ms: int = Field(default=5000, ge=1000, le=30_000)
+    stdin_sample: str = Field(default="", max_length=10_000)
+    time_limit_ms: int = Field(default=5000, ge=MIN_TIME_LIMIT_MS, le=MAX_TIME_LIMIT_MS)
+    memory_mb: int = Field(default=256, ge=MIN_MEMORY_MB, le=MAX_MEMORY_MB)
+    grading: CodeGrading = "browser"
     graded: bool = False
+    validate_format: ValidateFormat | None = None
+    json_schema: dict[str, Any] | None = None
+    web_files: WebFiles | None = None
+    languages: list[CodeRuntime] = Field(default_factory=list, max_length=8)
+    variants: dict[str, CodeVariant] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _runtime_rules(self) -> "CodeBlock":
+        """Apply the runtime's defaults, limits and runtime-specific fields."""
+        profile = runtime(self.runtime)
+        if "time_limit_ms" not in self.model_fields_set:
+            self.time_limit_ms = profile.default_time_limit_ms
+        if "memory_mb" not in self.model_fields_set:
+            self.memory_mb = profile.default_memory_mb
+        check_limits(self.runtime, self.time_limit_ms, self.memory_mb)
+        if self.grading == "isolated" and not profile.isolated:
+            raise ValueError(f"{self.runtime} code can only be graded in the browser")
+        if self.runtime == "validate":
+            self.validate_format = self.validate_format or "json"
+            if self.json_schema is not None:
+                size = len(json.dumps(self.json_schema, ensure_ascii=False))
+                if size > MAX_JSON_SCHEMA_CHARS:
+                    raise ValueError("json_schema is too large")
+        else:
+            self.validate_format = None
+            self.json_schema = None
+        if self.runtime == "web":
+            self.web_files = self.web_files or WebFiles()
+        else:
+            self.web_files = None
+        self._language_rules()
+        return self
+
+    def _language_rules(self) -> None:
+        """Keep ``runtime`` first in ``languages`` and drop unknown variants."""
+        if not self.languages:
+            self.variants = {}
+            return
+        languages = list(dict.fromkeys([self.runtime, *self.languages]))
+        if len(languages) > 1:
+            for name in languages:
+                if name in MULTI_LANGUAGE_EXCLUDED:
+                    raise ValueError(f"{name} code cannot have several languages")
+                check_limits(name, self.time_limit_ms, self.memory_mb)
+                if self.grading == "isolated" and not runtime(name).isolated:
+                    raise ValueError(f"{name} code can only be graded in the browser")
+        self.languages = languages
+        self.variants = {k: v for k, v in self.variants.items() if k in languages}
+
+    def allowed_languages(self) -> list[str]:
+        """Return the languages a learner may pick; the default comes first."""
+        return list(self.languages) if self.languages else [self.runtime]
+
+    def tests_for(self, language: str) -> list[CodeTest]:
+        """Return the tests of ``language`` (the block's own for the default)."""
+        variant = self.variants.get(language)
+        if variant is not None and (variant.tests or language != self.runtime):
+            return variant.tests
+        return self.tests if language == self.runtime else []
+
+    def starter_for(self, language: str) -> str:
+        """Return the starter code of ``language``."""
+        variant = self.variants.get(language)
+        if variant is not None and (variant.starter_code or language != self.runtime):
+            return variant.starter_code
+        return self.starter if language == self.runtime else ""
+
+
+HtmlSource = Literal["upload", "embed"]
 
 
 class HtmlBlock(BaseModel):
-    """An author-uploaded custom HTML widget, served sandboxed."""
+    """A custom HTML widget: an uploaded package served sandboxed, or an embed.
+
+    ``source="embed"`` frames an approved provider page (``embed_url``, stored
+    normalised); ``source="upload"`` serves the package, which may frame only the
+    approved origins listed in ``allowed_sources``.
+    """
 
     id: str = ""
     type: Literal["html"] = "html"
     title: str = Field(default="", max_length=200)
+    source: HtmlSource = "upload"
     package_id: str = Field(default="", max_length=36)
     entry: Literal["index.html"] = "index.html"
+    embed_url: str = Field(default="", max_length=2000)
+    allowed_sources: list[str] = Field(default_factory=list, max_length=10)
     height_px: int = Field(default=600, ge=200, le=2000)
     allow_fullscreen: bool = False
     graded: bool = False
 
     @model_validator(mode="after")
-    def _package_id(self) -> "HtmlBlock":
-        """An empty package id is a block that has no upload yet."""
+    def _source_fields(self) -> "HtmlBlock":
+        """Normalise the embed URL or check the package id and allowed sources."""
+        try:
+            if self.source == "embed":
+                embed = normalize_embed(self.embed_url, allow_custom=True)
+                self.embed_url = embed.embed_url
+                self.package_id = ""
+                self.allowed_sources = []
+                self.graded = False
+                return self
+            origins = [normalize_frame_origin(o) for o in self.allowed_sources]
+        except EmbedUrlError as exc:
+            raise ValueError(str(exc)) from exc
+        self.allowed_sources = sorted(set(origins))
+        self.embed_url = ""
         if self.package_id:
-            try:
-                UUID(self.package_id)
-            except ValueError as exc:
-                raise ValueError("html package_id must be a UUID") from exc
+            _check_uuid(self.package_id, "html package_id must be a UUID")
         return self
 
 
@@ -496,6 +779,8 @@ class AiReviewBlock(BaseModel):
     use_course_materials: bool = True
     reference_files: list[AiReviewFile] = Field(default_factory=list, max_length=10)
     web_search: bool = False
+    external_sources: bool = False
+    """The reviewer may read public GitHub and Google Drive links in the work."""
     private_topics: list[Annotated[str, Field(max_length=200)]] = Field(
         default_factory=list, max_length=30
     )
@@ -582,6 +867,13 @@ def _exam_items(block: ExamBlock) -> Iterator[Identified]:
             yield from _question_items(module.questions)
 
 
+def _code_items(block: CodeBlock) -> Iterator[Identified]:
+    """Yield the tests of a code block and of its language variants."""
+    yield from block.tests
+    for variant in block.variants.values():
+        yield from variant.tests
+
+
 def _items(content: StepContent) -> Iterator[Identified]:
     """Yield every element that carries an id: blocks, questions, options, cards."""
     for block in content.blocks:
@@ -591,7 +883,7 @@ def _items(content: StepContent) -> Iterator[Identified]:
         elif isinstance(block, ExamBlock):
             yield from _exam_items(block)
         elif isinstance(block, CodeBlock):
-            yield from block.tests
+            yield from _code_items(block)
         elif isinstance(block, FlashcardsBlock):
             yield from block.cards
         elif isinstance(block, InteractiveVideoBlock):

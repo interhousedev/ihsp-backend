@@ -8,6 +8,10 @@ from app.bootstrap.container import Container
 from app.interfaces.http.dependencies import get_actor, get_container
 from app.interfaces.http.v1.lms_learning.cache import PRIVATE_NO_STORE
 from app.modules.lms.application.learning.ask_tutor import TutorConversation
+from app.modules.lms.application.learning.tutor_page import (
+    OUTPUT_MAX_CHARS,
+    PageRef,
+)
 from app.modules.lms.domain.learning.lesson_ai import (
     TRANSCRIPT_MAX_CHARS,
     TUTOR_MESSAGE_MAX_CHARS,
@@ -40,9 +44,30 @@ class TutorConversationOut(BaseModel):
 
 
 class TutorAskBody(BaseModel):
-    """A question for the tutor."""
+    """A question for the tutor and the page the student has open (ids only)."""
 
     message: str = Field(min_length=1, max_length=TUTOR_MESSAGE_MAX_CHARS)
+    language: Language = "en"
+    block_id: str | None = Field(
+        default=None,
+        max_length=64,
+        description="The block in focus; the server loads its attempt and draft.",
+    )
+    attempt_id: UUID | None = Field(
+        default=None, description="The student's own attempt shown on the page."
+    )
+    code_output: str | None = Field(
+        default=None,
+        max_length=OUTPUT_MAX_CHARS,
+        description="Output of the last browser run of the focused code block.",
+    )
+
+
+class TutorExplainBody(BaseModel):
+    """A missed question of the student's own attempt to explain."""
+
+    attempt_id: UUID
+    question_id: str = Field(min_length=1, max_length=64)
     language: Language = "en"
 
 
@@ -74,7 +99,26 @@ async def ask_tutor(
     """Ask the Socratic tutor about the step; it hints and never gives answers."""
     response.headers["Cache-Control"] = PRIVATE_NO_STORE
     conversation = await container.lms_lesson_ai.ask_tutor.ask(
-        actor, step_id, body.message, body.language
+        actor,
+        step_id,
+        body.message,
+        body.language,
+        PageRef(body.block_id, body.attempt_id, body.code_output),
+    )
+    return _out(conversation)
+
+
+async def explain_mistake(
+    step_id: UUID,
+    body: TutorExplainBody,
+    response: Response,
+    actor: ActorDep,
+    container: ContainerDep,
+) -> TutorConversationOut:
+    """Explain a missed question in the tutor chat; the server reads the attempt."""
+    response.headers["Cache-Control"] = PRIVATE_NO_STORE
+    conversation = await container.lms_lesson_ai.ask_tutor.explain(
+        actor, step_id, body.attempt_id, body.question_id, body.language
     )
     return _out(conversation)
 
@@ -158,6 +202,12 @@ router.add_api_route(
     ask_tutor,
     methods=["POST"],
     operation_id="lms_ask_tutor",
+)
+router.add_api_route(
+    "/steps/{step_id}/tutor/explain-mistake",
+    explain_mistake,
+    methods=["POST"],
+    operation_id="lms_tutor_explain_mistake",
 )
 router.add_api_route(
     "/courses/{course_id}/steps/{step_id}/blocks/{block_id}/video-checks/suggest",

@@ -1,0 +1,6 @@
+{
+  "lms-runtime-asset-not-found": "Ishga tushirish muhiti versiyasi yoki fayli topilmadi.",
+  "lms-runtime-asset-invalid": "Muhit, versiya, https havola va kirish faylini tekshiring.",
+  "lms-runtime-asset-not-ready": "Faqat yuklab olingan muhit versiyasini faollashtirish mumkin.",
+  "lms-runtime-asset-busy": "Bu muhit versiyasi hozir yuklab olinmoqda."
+}

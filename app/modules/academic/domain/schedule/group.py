@@ -30,6 +30,8 @@ class Group:
     head_student_id: UUID | None = None
     status: GroupStatus = "active"
     hidden: bool = False
+    homeroom: str | None = None
+    students_hidden: bool = False
 
 
 def clean_group_name(raw: str) -> tuple[str, str]:

@@ -144,6 +144,15 @@ class SqlCourseCertificatesUnitOfWork(SqlUnitOfWork):
         )
         return list(rows)
 
+    async def issued_of_user(self, user_id: UUID) -> list[IssuedCourseCertificateRow]:
+        """Return the certificates a learner holds, newest first."""
+        rows = await self.session.scalars(
+            select(IssuedCourseCertificateRow)
+            .where(IssuedCourseCertificateRow.user_id == user_id)
+            .order_by(IssuedCourseCertificateRow.issued_at.desc())
+        )
+        return list(rows)
+
     async def enabled_courses(self) -> list[CourseCertificateSettingsRow]:
         """Return the settings of every course with certificates on."""
         rows = await self.session.scalars(

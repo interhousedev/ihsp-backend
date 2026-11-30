@@ -48,6 +48,7 @@ from app.modules.lms.domain.cartridge.xml_utils import (
     parse_xml,
     text_of,
 )
+from app.shared.rich_text import markdown_to_html
 
 EXTENSION_PATH: Final = "ihsp/course.json"
 EXTENSION_FORMAT: Final = "ihsp-course/1"
@@ -568,8 +569,14 @@ def _leaves(item: Item) -> Iterator[Item]:
         yield from _leaves(sub)
 
 
+_ASSET_REF: Final = re.compile(re.escape(ASSET_PREFIX) + r"(\d+)")
+_ASSET_URL: Final = re.compile(r"/files/ihsp-asset-(\d+)")
+
+
 def _text(markdown: str) -> dict[str, Any]:
-    return {"type": "text", "markdown": markdown}
+    """A text block; the asset references survive the sanitizer as /files/ URLs."""
+    rendered = markdown_to_html(_ASSET_REF.sub(r"/files/ihsp-asset-\1", markdown))
+    return {"type": "text", "html": _ASSET_URL.sub(ASSET_PREFIX + r"\1", rendered)}
 
 
 def _video(url: str) -> dict[str, Any]:

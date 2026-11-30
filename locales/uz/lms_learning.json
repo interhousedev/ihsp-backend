@@ -23,9 +23,15 @@
   "lms-learn-interaction-not-found": "Bu videoda bunday savol yoʻq.",
   "lms-learn-exam-not-found": "Bu qadamda bunday imtihon yoʻq.",
   "lms-learn-exam-module-closed": "Imtihonning bu moduli yopilgan: u topshirilgan yoki vaqti tugagan.",
+  "lms-learn-exam-question-locked": "Bu savol yopilgan: imtihonda orqaga qaytish mumkin emas.",
   "lms-tutor-disabled": "Ushbu kurs uchun dars yordamchisi oʼchirilgan.",
   "lms-tutor-daily-limit": "Bugun yordamchiga ruxsat etilgan barcha savollarni berdingiz. Ertaga qayta urinib koʼring.",
   "lms-coach-hint-regression": "Maslahat darajasini pasaytirib boʼlmaydi. Qayta urinib koʼring.",
   "lms-coach-hint-locked": "Avval topshiriqni oʼzingiz bajarib koʼring, keyin qadam tahlilini soʼrang.",
-  "lms-coach-session-closed": "Bu suhbat allaqachon yopilgan."
+  "lms-coach-session-closed": "Bu suhbat allaqachon yopilgan.",
+  "lms-learn-grade-too-large": "Kompilyatsiya qilingan dastur 8 MB dan katta.",
+  "lms-learn-grade-invalid": "Bu yechimni tekshirib boʼlmaydi. Kodni tekshirib, qayta urinib koʼring.",
+  "lms-learn-grade-runtime-unavailable": "Bu til uchun serverda tekshiruv hali sozlanmagan. Oʼqituvchingizga murojaat qiling.",
+  "lms-learn-grade-busy": "Tekshiruv serveri band. {retry_after} soniyadan keyin qayta urinib koʼring.",
+  "lms-learn-grade-in-progress": "Bu yechim hali tekshirilmoqda. Biroz kuting."
 }

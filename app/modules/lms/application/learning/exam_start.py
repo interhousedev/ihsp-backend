@@ -13,14 +13,16 @@ class StartExamModule(ExamUseCase):
     """Open the next module with a server-side deadline; idempotent while open.
 
     The first call creates the sitting on the live revision. A finished sitting
-    is returned unchanged: an exam is taken once.
+    is returned unchanged unless ``retake`` is asked and the live exam allows
+    another attempt (``max_attempts``): then a new sitting starts on the live
+    revision and the best result is kept.
     """
 
     async def execute(
-        self, actor: Actor, step_id: UUID, block_id: str
+        self, actor: Actor, step_id: UUID, block_id: str, *, retake: bool = False
     ) -> LearningExamSessionView:
         """Start the next module and return the sitting with its questions."""
-        view, _ = await self.run(actor, step_id, block_id, _start)
+        view, _ = await self.run(actor, step_id, block_id, _start, retake=retake)
         return view
 
 

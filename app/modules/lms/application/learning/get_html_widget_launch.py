@@ -54,17 +54,16 @@ class GetHtmlWidgetLaunch:
             rendered = await load_rendered(
                 uow, self.cache, context.live_step.revision_id
             )
-        package_id = next(
-            (
-                block.get("package_id")
-                for block in rendered.blocks
-                if block["id"] == block_id and block["type"] == "html"
-            ),
+        block = next(
+            (b for b in rendered.blocks if b["id"] == block_id and b["type"] == "html"),
             None,
         )
-        if not package_id:
+        package_id = block.get("package_id") if block else None
+        if block is None or not package_id:
             raise HtmlWidgetNotFoundError(params={"block_id": block_id})
-        launch = self.links.launch(course_id, UUID(package_id))
+        launch = self.links.launch(
+            course_id, UUID(package_id), block.get("allowed_sources") or ()
+        )
         return HtmlWidgetLaunchView(
             base_url=launch.base_url,
             entry_url=launch.entry_url,

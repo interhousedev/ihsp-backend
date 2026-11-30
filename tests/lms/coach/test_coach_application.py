@@ -405,16 +405,6 @@ async def test_hint_climbs_the_ladder_to_three_then_stops() -> None:
         await reply.hint(actor, view.id)
 
 
-async def test_explain_mistake_shows_the_answer_to_the_model() -> None:
-    sessions, actor, model = Sessions(), Actor(), Model(1)
-    view = await _open(sessions, actor, FRESH, CoachTrigger.LEARNER_TAP)
-    out = await _reply(sessions, Keys([]), FRESH, model).explain_mistake(
-        actor, view.id, "x = 7"
-    )
-    assert out.message
-    assert model.seen[0][2].last_answer == "x = 7"
-
-
 async def test_hint_of_a_foreign_session_is_not_found() -> None:
     with pytest.raises(LookupError):
         await _reply(Sessions(), Keys([]), FRESH, Model(0)).hint(Actor(), uuid4())

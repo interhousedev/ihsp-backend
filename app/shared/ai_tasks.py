@@ -81,6 +81,7 @@ class AiTask(StrEnum):
     LMS_TUTOR = "lms_tutor"
     LMS_VIDEO_CHECKS = "lms_video_checks"
     LMS_BADGE_DRAFT = "lms_badge_draft"
+    LMS_TRANSLATION = "lms_translation"
     WEB_SEARCH = "web_search"
     DISCOVER = "discover"
     SUBJECT_TRANSLATE = "subject_translate"
@@ -432,6 +433,13 @@ TASK_SPECS: Final[dict[AiTask, TaskSpec]] = {
         "lms",
         "A teacher describes a badge in words; the model picks a template and "
         "writes its names in uz, ru and en.",
+        reasoning_effort=_NO_REASONING,
+    ),
+    AiTask.LMS_TRANSLATION: TaskSpec(
+        "lms",
+        "Drafts translations of course content (uz, ru, en) for the teacher to "
+        "review; HTML fields keep their tags.",
+        private_content=True,
         reasoning_effort=_NO_REASONING,
     ),
     AiTask.TEACHER_QUESTIONS: TaskSpec(
@@ -842,6 +850,7 @@ PIPELINE_OF: Final[dict[AiTask, Pipeline]] = {
     AiTask.LMS_TUTOR: Pipeline.LMS,
     AiTask.LMS_VIDEO_CHECKS: Pipeline.LMS,
     AiTask.LMS_BADGE_DRAFT: Pipeline.LMS,
+    AiTask.LMS_TRANSLATION: Pipeline.LMS,
     AiTask.EMBEDDING: Pipeline.EMBEDDINGS,
     AiTask.WEB_SEARCH: Pipeline.WEB_SEARCH,
     AiTask.VOICE_TRANSCRIBE: Pipeline.VOICE,

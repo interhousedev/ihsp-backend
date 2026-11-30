@@ -87,12 +87,13 @@ def _outline(topic: str) -> dict[str, Any]:
 
 
 def _lesson(step_id: str, topic: str) -> dict[str, Any]:
-    markdown = (
-        f"### {topic}\n\nThis step explains the main idea in short paragraphs.\n\n"
-        "### Worked example\n\n1. Read the task.\n2. Apply the rule.\n"
-        "3. Check the answer: $2 + 2 = 4$."
+    html = (
+        f"<h3>{topic}</h3><p>This step explains the main idea in short "
+        "paragraphs.</p><h3>Worked example</h3><ol><li>Read the task.</li>"
+        "<li>Apply the rule.</li><li>Check the answer: "
+        '<span class="math-inline">2 + 2 = 4</span>.</li></ol>'
     )
-    return _call("add_text_block", {"step_id": step_id, "markdown": markdown})
+    return _call("add_text_block", {"step_id": step_id, "html": html})
 
 
 def _test(step_id: str, topic: str) -> dict[str, Any]:

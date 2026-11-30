@@ -117,8 +117,8 @@ async def test_plan_briefs_are_written_only_when_asked_and_in_the_plans_language
     )
 
     pigments = step_of(draft, "Pigments")
-    assert pigments.blocks[0]["markdown"].startswith("**Цели обучения**")
-    assert "Name the pigments" in pigments.blocks[0]["markdown"]
+    assert pigments.blocks[0]["html"].startswith("<p><strong>Цели обучения</strong>")
+    assert "Name the pigments" in pigments.blocks[0]["html"]
     assert step_of(draft, "Photons").blocks == []  # existing steps are never touched
 
 
@@ -189,7 +189,7 @@ async def test_lesson_preview_shows_current_and_new_blocks_with_the_lock_version
     photons = step_of(draft, "Photons")
     draft.steps[photons.id].blocks = draft._with_ids(
         [
-            {"type": "text", "markdown": "Old text."},
+            {"type": "text", "html": "<p>Old text.</p>"},
             {"type": "test", "config": {}, "questions": []},
         ]
     )
@@ -233,7 +233,7 @@ async def test_lesson_replace_writes_the_blocks_and_returns_the_new_lock(
     assert photons.title == "Light reactions"
     assert types(photons) == ["text", "flashcards"]
     assert all(block["id"] for block in photons.blocks)  # ids by the LMS
-    assert "S1:P" not in photons.blocks[0]["markdown"]
+    assert "S1:P" not in photons.blocks[0]["html"]
 
 
 async def test_lesson_append_keeps_the_current_blocks_and_the_title(
@@ -245,7 +245,7 @@ async def test_lesson_append_keeps_the_current_blocks_and_the_title(
 ) -> None:
     """LMS-AI-STUDIO: append adds the lesson's blocks after the existing ones."""
     photons = step_of(draft, "Photons")
-    photons.blocks = draft._with_ids([{"type": "text", "markdown": "Old text."}])
+    photons.blocks = draft._with_ids([{"type": "text", "html": "<p>Old text.</p>"}])
     old_id = photons.blocks[0]["id"]
     artifact = await ready(uow_factory, workspace, ArtifactKind.LESSON_DRAFT, LESSON)
 
@@ -258,8 +258,8 @@ async def test_lesson_append_keeps_the_current_blocks_and_the_title(
 
     assert photons.title == "Photons"
     assert types(photons) == ["text", "text", "flashcards"]
-    assert photons.blocks[0]["id"] == old_id and photons.blocks[0]["markdown"] == (
-        "Old text."
+    assert photons.blocks[0]["id"] == old_id and photons.blocks[0]["html"] == (
+        "<p>Old text.</p>"
     )
 
 
@@ -352,7 +352,7 @@ async def test_an_edited_lesson_in_the_body_wins_and_is_cleaned(
     artifact = await ready(uow_factory, workspace, ArtifactKind.LESSON_DRAFT, LESSON)
     edited = StepDraftInput(
         title="Edited",
-        blocks=[TextBlockInput(markdown="# Mine [[S1:P3]]\n\nBy hand.")],
+        blocks=[TextBlockInput(html="<h2>Mine [[S1:P3]]</h2><p>By hand.</p>")],
     )
 
     await studio.apply_course_artifact.apply(
@@ -363,7 +363,7 @@ async def test_an_edited_lesson_in_the_body_wins_and_is_cleaned(
     )
 
     created = step_of(draft, "Edited")
-    assert created.blocks[0]["markdown"] == "### Mine\n\nBy hand."
+    assert created.blocks[0]["html"] == "<h2>Mine</h2><p>By hand.</p>"
 
 
 async def test_without_a_target_the_preview_lists_a_problem_and_apply_refuses(
@@ -465,7 +465,7 @@ async def test_a_quiz_is_appended_to_a_step_as_a_test_block(
 ) -> None:
     """LMS-AI-STUDIO: append is the default for a quiz; the title stays."""
     photons = step_of(draft, "Photons")
-    photons.blocks = draft._with_ids([{"type": "text", "markdown": "Intro."}])
+    photons.blocks = draft._with_ids([{"type": "text", "html": "<p>Intro.</p>"}])
     artifact = await ready(uow_factory, workspace, ArtifactKind.QUIZ, QUIZ)
 
     view = await studio.apply_course_artifact.preview(
@@ -504,7 +504,7 @@ async def test_flash_cards_can_replace_a_step_or_make_a_new_one(
 ) -> None:
     """LMS-AI-STUDIO: replace swaps the blocks; a section makes a step."""
     photons = step_of(draft, "Photons")
-    photons.blocks = draft._with_ids([{"type": "text", "markdown": "Intro."}])
+    photons.blocks = draft._with_ids([{"type": "text", "html": "<p>Intro.</p>"}])
     artifact = await ready(uow_factory, workspace, ArtifactKind.FLASHCARDS, DECK)
 
     await studio.apply_course_artifact.apply(

@@ -28,7 +28,6 @@ from xml.sax.saxutils import escape, quoteattr
 from app.modules.lms.domain.authoring.content_edit import FILE_REFERENCE
 from app.modules.lms.domain.cartridge.archive import CartridgeArchive, resolve
 from app.modules.lms.domain.cartridge.errors import CartridgeInvalidError
-from app.modules.lms.domain.cartridge.html_markdown import markdown_to_html
 from app.modules.lms.domain.cartridge.importer import (
     EXTENSION_FORMAT,
     EXTENSION_PATH,
@@ -43,6 +42,7 @@ from app.modules.lms.domain.cartridge.xml_utils import (
     local,
     parse_xml,
 )
+from app.shared.markdown_html import markdown_to_html
 
 CC13_NS: Final = "http://www.imsglobal.org/xsd/imsccv1p3/imscp_v1p1"
 LOM_NS: Final = "http://ltsc.ieee.org/xsd/imsccv1p3/LOM/manifest"
@@ -167,7 +167,7 @@ class _Writer:
         for block in blocks:
             kind = block.get("type")
             if kind == "text":
-                page_parts.append(markdown_to_html(str(block.get("markdown", "")), url))
+                page_parts.append(_html_urls(str(block.get("html", "")), url))
             elif kind == "flashcards":
                 page_parts.append(_cards_html(block, url))
             elif kind == "video":
@@ -252,7 +252,13 @@ class _Writer:
                         ref = self._file_ref(str(block.get("file_id")))
                         caption = block.get("caption") or "Video"
                         blocks.append(
-                            {"type": "text", "markdown": f"[{caption}]({ref})"}
+                            {
+                                "type": "text",
+                                "html": (
+                                    f'<p><a href="{html.escape(ref)}">'
+                                    f"{html.escape(str(caption))}</a></p>"
+                                ),
+                            }
                         )
                     else:
                         blocks.append(swap(block))
@@ -318,6 +324,14 @@ def _page(title: str, body: str) -> str:
         '<!DOCTYPE html>\n<html><head><meta charset="utf-8"/>'
         f"<title>{html.escape(title)}</title></head>\n<body>\n{body}\n</body></html>\n"
     )
+
+
+_FILE_URL: Final = re.compile(r"(?<=[\"'])/files/[^\"'\s<>]+")
+
+
+def _html_urls(source: str, url: Callable[[str], str]) -> str:
+    """Rewrite the /files/ URLs of a text-block HTML for the cartridge."""
+    return _FILE_URL.sub(lambda m: url(m.group(0)), source)
 
 
 def _cards_html(block: dict[str, Any], url: Callable[[str], str]) -> str:

@@ -11,6 +11,7 @@ from app.modules.lms.application.learning.revision_loading import (
     find_test_block,
     load_revision,
 )
+from app.modules.lms.application.learning.translated import LearnerTranslations
 from app.modules.lms.application.learning.types import UowFactory
 from app.modules.lms.application.learning.views import LearningAttemptResultView
 from app.modules.lms.domain.learning.errors import AttemptNotFoundError
@@ -26,14 +27,16 @@ class SubmitAttempt:
         uow_factory: UowFactory,
         clock: Clock,
         finisher: AttemptFinisher,
+        translations: LearnerTranslations | None = None,
     ) -> None:
         """Store collaborators."""
         self.uow_factory = uow_factory
         self.clock = clock
         self.finisher = finisher
+        self.translations = translations
 
     async def execute(
-        self, actor: Actor, attempt_id: UUID
+        self, actor: Actor, attempt_id: UUID, lang: str | None = None
     ) -> LearningAttemptResultView:
         """Return the result; submitting twice returns the same result.
 
@@ -52,5 +55,10 @@ class SubmitAttempt:
             revision = await load_revision(uow, attempt.revision_id)
             test = find_test_block(revision.content, attempt.block_id)
             show = await review_allowed(uow, attempt, test)
+            if self.translations is not None:
+                content = await self.translations.attempt_content(
+                    uow, attempt.step_id, revision.content, lang
+                )
+                test = find_test_block(content, attempt.block_id)
             await uow.commit()
         return attempt_result(attempt, test, with_review=show)

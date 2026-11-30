@@ -870,6 +870,13 @@
     },
     {
       "ecosystem": "PyPI",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "name": "wasmtime",
+      "url": "https://github.com/bytecodealliance/wasmtime-py",
+      "version": "51.0.0"
+    },
+    {
+      "ecosystem": "PyPI",
       "license": "MIT",
       "name": "watchfiles",
       "url": "https://github.com/samuelcolvin/watchfiles",

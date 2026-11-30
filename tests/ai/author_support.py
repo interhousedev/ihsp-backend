@@ -104,7 +104,10 @@ def arrange(h: AiHarness) -> Author:
         course,
         section,
         "What is a limit",
-        {"type": "text", "markdown": "A limit is the value a function approaches."},
+        {
+            "type": "text",
+            "html": "<p>A limit is the value a function approaches.</p>",
+        },
         {"type": "flashcards", "cards": [{"front": "lim", "back": "limit"}]},
     )
     return Author(h, world, notebooks, commands, course, section, step)

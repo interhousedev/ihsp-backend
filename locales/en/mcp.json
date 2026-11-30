@@ -32,6 +32,7 @@
   "mcp-release-2026-12-mcp-4": "Your learning record: course progress, attempts, AI reviews, certificates and badges.",
   "mcp-release-2026-12-mcp-5": "Grading homework submissions.",
   "mcp-release-2026-12-mcp-6": "University admission: your application, documents, plans, calendar and, for admission staff, their caseload.",
+  "mcp-release-2026-12-mcp-7": "The question bank of your subjects and the certificates of your courses.",
   "mcp-idempotency-conflict": "This idempotency_key was already used with other arguments. Use a new one.",
   "mcp-idempotency-in-progress": "The first call with this idempotency_key is still running. Try again shortly."
 }

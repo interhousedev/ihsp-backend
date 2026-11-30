@@ -787,6 +787,28 @@ class FilesSettings(BaseModel):
     """Largest lesson video uploaded to an LMS video block, in MiB (default 500)."""
 
 
+class LmsSettings(BaseModel):
+    """LMS module: limits of server-side code grading."""
+
+    code_grade_per_minute: int = Field(default=10, ge=1)
+    """Server grades of code blocks one learner may request per minute."""
+
+    code_guest_grade_per_minute: int = Field(default=10, ge=1)
+    """Guest code grades in public courses per client address per minute."""
+
+    code_guest_grade_course_per_minute: int = Field(default=60, ge=1)
+    """Guest code grades in one public course per minute, from all addresses."""
+
+    code_grade_concurrency: int = Field(default=2, ge=1, le=64)
+    """Grades (disposable grading workers) running at once in one API process."""
+
+    code_grade_queue_seconds: float = Field(default=5.0, ge=0, le=60)
+    """Seconds a grade waits for a free slot before the API answers 503."""
+
+    code_grade_idempotency_seconds: int = Field(default=600, ge=10)
+    """Seconds a grade result is kept for a retry with the same Idempotency-Key."""
+
+
 class RatingSettings(BaseModel):
     """Weights of the overall student rating (`IHSP_RATING__*`).
 
@@ -1203,6 +1225,22 @@ class McpSettings(BaseModel):
     """Comma list of host names `upload_file` may download from (a ChatGPT file
     parameter's download_url). `*.example.com` matches sub-domains. https only; the
     host must also resolve to public addresses only."""
+
+
+class GithubSettings(BaseModel):
+    """Public GitHub reading (`IHSP_GITHUB__...`): the external source reader."""
+
+    token: SecretStr | None = None
+    """Optional read-only token, sent only in the `Authorization` header to
+    api.github.com to raise the rate limit; never logged. Empty: anonymous."""
+
+
+class GoogleSettings(BaseModel):
+    """Google Drive public links (`IHSP_GOOGLE__...`): the external source reader."""
+
+    drive_api_key: SecretStr | None = None
+    """Optional Drive API key (www.googleapis.com) for listing public folders;
+    never logged. Empty: single files and Docs still work, folders do not."""
 
 
 class MigrationSettings(BaseModel):
@@ -1623,6 +1661,7 @@ class Settings(BaseSettings):
     identity: IdentitySettings = Field(default_factory=IdentitySettings)
     activities: ActivitiesSettings = Field(default_factory=ActivitiesSettings)
     files: FilesSettings = Field(default_factory=FilesSettings)
+    lms: LmsSettings = Field(default_factory=LmsSettings)
     rating: RatingSettings = Field(default_factory=RatingSettings)
     library: LibrarySettings = Field(default_factory=LibrarySettings)
     faces: FacesSettings = Field(default_factory=FacesSettings)
@@ -1635,6 +1674,8 @@ class Settings(BaseSettings):
     wallet: WalletSettings = Field(default_factory=WalletSettings)
     urls: UrlsSettings = Field(default_factory=UrlsSettings)
     mcp: McpSettings = Field(default_factory=McpSettings)
+    github: GithubSettings = Field(default_factory=GithubSettings)
+    google: GoogleSettings = Field(default_factory=GoogleSettings)
     bugsink: BugsinkSettings = Field(default_factory=BugsinkSettings)
     app: AppSettings = Field(default_factory=AppSettings)
     limits: LimitsSettings = Field(default_factory=LimitsSettings)

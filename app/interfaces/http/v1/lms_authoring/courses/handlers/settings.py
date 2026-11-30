@@ -46,6 +46,7 @@ class SettingsDetailsBody(BaseModel):
     enrolment_ends_at: datetime | None = None
     navigation: list[NavigationItem] | None = Field(default=None, max_length=32)
     tutor_enabled: bool | None = None
+    languages: list[str] | None = Field(default=None, max_length=3)
 
 
 NOT_NULLABLE = frozenset(
@@ -61,6 +62,7 @@ NOT_NULLABLE = frozenset(
         "enrolment_open",
         "navigation",
         "tutor_enabled",
+        "languages",
     }
 )
 

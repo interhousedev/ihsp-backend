@@ -148,3 +148,33 @@ async def test_refresh_is_rate_limited(api: Api) -> None:
     blocked = await api.client.post(path)
     assert blocked.status_code == 429, blocked.text
     assert blocked.headers["content-type"].startswith("application/problem+json")
+
+
+async def test_welcome_tour_is_open_until_completed(api: Api) -> None:
+    before = await api.client.get("/v1/onboarding/welcome")
+    assert before.status_code == 200
+    assert before.json() == {"completed_at": None}
+
+    done = await api.client.post("/v1/onboarding/welcome/complete")
+    assert done.status_code == 200, done.text
+    stamp = done.json()["completed_at"]
+    assert stamp is not None
+
+    after = await api.client.get("/v1/onboarding/welcome")
+    assert after.json() == {"completed_at": stamp}
+
+
+async def test_welcome_tour_completion_keeps_the_first_time(
+    api: Api, clock: FixedClock
+) -> None:
+    first = (await api.client.post("/v1/onboarding/welcome/complete")).json()
+    clock.advance(minutes=5)
+    again = (await api.client.post("/v1/onboarding/welcome/complete")).json()
+    assert again == first
+
+
+async def test_welcome_tour_is_for_any_signed_in_user(api: Api) -> None:
+    api.actor = api.h.admin
+    done = await api.client.post("/v1/onboarding/welcome/complete")
+    assert done.status_code == 200, done.text
+    assert done.json()["completed_at"] is not None

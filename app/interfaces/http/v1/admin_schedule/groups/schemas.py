@@ -33,6 +33,8 @@ class GroupPatchBody(BaseModel):
     status: Literal["active", "archived"] | None = None
     name: str | None = Field(default=None, min_length=1, max_length=64)
     current_semester: int | None = Field(default=None, ge=1, le=12)
+    homeroom: str | None = Field(default=None, max_length=64)
+    students_hidden: bool | None = None
 
 
 class GroupHiddenBody(BaseModel):
@@ -68,6 +70,8 @@ class GroupItemResponse(ApiModel):
     unregistered_count: int
     curator: PersonRefResponse | None
     head_student: PersonRefResponse | None
+    homeroom: str | None = None
+    students_hidden: bool = False
 
 
 class GroupStudentResponse(ApiModel):

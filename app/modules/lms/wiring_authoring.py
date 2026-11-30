@@ -1,5 +1,6 @@
 """Wiring of course authoring: repositories, use cases and public contracts."""
 
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 
 from app.modules.lms.application.authoring.access_rules import (
@@ -14,9 +15,16 @@ from app.modules.lms.application.authoring.add_blocks_from_questions import (
 from app.modules.lms.application.authoring.add_course_staff import AddCourseStaff
 from app.modules.lms.application.authoring.append_block import AppendBlock
 from app.modules.lms.application.authoring.append_question import AppendQuestion
+from app.modules.lms.application.authoring.apply_block_ops import ApplyBlockOps
 from app.modules.lms.application.authoring.apply_course_plan import ApplyCoursePlan
 from app.modules.lms.application.authoring.apply_outline_ops import ApplyOutlineOps
 from app.modules.lms.application.authoring.archive_course import ArchiveCourse
+from app.modules.lms.application.authoring.block_variants import (
+    DeleteBlockVariant,
+    GetBlockVariants,
+    ReviewBlockVariant,
+    SaveBlockVariant,
+)
 from app.modules.lms.application.authoring.compare_versions import CompareVersions
 from app.modules.lms.application.authoring.create_course import CreateCourse
 from app.modules.lms.application.authoring.create_section import CreateSection
@@ -70,6 +78,11 @@ from app.modules.lms.application.authoring.restore_version import RestoreVersion
 from app.modules.lms.application.authoring.rotate_invite_code import RotateInviteCode
 from app.modules.lms.application.authoring.save_checkpoint import SaveCheckpoint
 from app.modules.lms.application.authoring.save_step_draft import SaveStepDraft
+from app.modules.lms.application.authoring.translations import (
+    GetTranslations,
+    ReviewTranslations,
+    SaveTranslations,
+)
 from app.modules.lms.application.authoring.uow_factory import UowFactory
 from app.modules.lms.application.authoring.update_course_details import (
     UpdateCourseDetails,
@@ -100,10 +113,22 @@ from app.modules.lms.infrastructure.authoring.http_link_checker import (
     HttpLinkChecker,
 )
 from app.modules.lms.infrastructure.authoring.uow import SqlAuthoringUnitOfWork
+from app.modules.lms.infrastructure.block_variant_memory_store import (
+    MemoryBlockVariantStore,
+)
+from app.modules.lms.infrastructure.block_variant_store import SqlBlockVariantStore
 from app.modules.lms.infrastructure.h5p_memory_store import MemoryH5PStore
+from app.modules.lms.infrastructure.translation_memory_store import (
+    MemoryContentTranslationStore,
+)
+from app.modules.lms.infrastructure.translation_store import (
+    SqlContentTranslationStore,
+)
 from app.modules.lms.ports.authoring.link_checker import LinkChecker
 from app.modules.lms.ports.authoring.unit_of_work import AuthoringUnitOfWork
+from app.modules.lms.ports.block_variant_store import BlockVariantStore
 from app.modules.lms.ports.h5p_store import H5PObjectStore
+from app.modules.lms.ports.translation_store import ContentTranslationStore
 from app.shared.clock import Clock
 from app.shared.contracts.academic import GroupDirectory
 from app.shared.contracts.files import FilesApi
@@ -165,6 +190,13 @@ class AuthoringServices:
     validate_links: ValidateLinks
     get_access_rules: GetAccessRules
     set_access_rule: SetAccessRule
+    get_translations: GetTranslations
+    save_translations: SaveTranslations
+    review_translations: ReviewTranslations
+    get_block_variants: GetBlockVariants
+    save_block_variant: SaveBlockVariant
+    delete_block_variant: DeleteBlockVariant
+    review_block_variant: ReviewBlockVariant
 
 
 def build_authoring(
@@ -175,6 +207,7 @@ def build_authoring(
     h5p_links: H5PLinks | None = None,
     widget_links: HtmlWidgetLinks | None = None,
     groups: GroupDirectory | None = None,
+    exam_params: Callable[[Iterable[object]], Awaitable[None]] | None = None,
 ) -> AuthoringServices:
     """Build the authoring use cases on SQL repositories."""
 
@@ -195,6 +228,9 @@ def build_authoring(
         h5p_links=h5p_links,
         widget_links=widget_links,
         groups=groups,
+        translations=SqlContentTranslationStore(deps.sessionmaker),
+        block_variants=SqlBlockVariantStore(deps.sessionmaker),
+        exam_params=exam_params,
     )
 
 
@@ -209,16 +245,23 @@ def assemble_authoring(
     h5p_links: H5PLinks | None = None,
     widget_links: HtmlWidgetLinks | None = None,
     groups: GroupDirectory | None = None,
+    translations: ContentTranslationStore | None = None,
+    block_variants: BlockVariantStore | None = None,
+    exam_params: Callable[[Iterable[object]], Awaitable[None]] | None = None,
 ) -> AuthoringServices:
     """Connect use cases to a unit of work factory (SQL, or fakes in tests)."""
     if h5p_links is None:
         h5p_links = H5PLinks(b"lms-h5p-test-key", clock, MemoryH5PStore())
+    if translations is None:
+        translations = MemoryContentTranslationStore()
+    if block_variants is None:
+        block_variants = MemoryBlockVariantStore()
     h5p_store: H5PObjectStore = h5p_links.store or MemoryH5PStore()
     if widget_links is None:
         widget_links = HtmlWidgetLinks(b"lms-widget-test-key", clock, h5p_store)
     widget_store: H5PObjectStore = widget_links.store or h5p_store
     presenter = Presenter(identity)
-    writer = StepDraftWriter(files)
+    writer = StepDraftWriter(files, exam_params)
     editor = OutlineEditor(presenter, clock)
     get_course_draft = GetCourseDraft(uow_factory, presenter)
     get_step_draft = GetStepDraft(uow_factory, presenter)
@@ -251,14 +294,14 @@ def assemble_authoring(
         save_checkpoint=SaveCheckpoint(uow_factory, clock, presenter),
         list_step_history=ListStepHistory(uow_factory, presenter),
         restore_revision=RestoreRevision(uow_factory, clock, presenter),
-        get_step_diff=GetStepDiff(uow_factory),
+        get_step_diff=GetStepDiff(uow_factory, files),
         get_pending_changes=get_pending_changes,
         publish_course=PublishCourse(uow_factory, clock, presenter, kicker),
         list_versions=list_versions,
         get_version=GetVersion(uow_factory, presenter),
         compare_versions=CompareVersions(uow_factory),
         restore_version=RestoreVersion(uow_factory, clock, presenter),
-        preview_step=PreviewStep(uow_factory),
+        preview_step=PreviewStep(uow_factory, files),
         preview_video=PreviewVideo(uow_factory, files),
         preview_video_captions=PreviewVideoCaptions(uow_factory, files),
         preview_h5p=PreviewH5P(uow_factory, h5p_links),
@@ -286,6 +329,7 @@ def assemble_authoring(
             create_step=create_step,
             append_block=AppendBlock(get_step_draft, save_step_draft),
             append_question=AppendQuestion(get_step_draft, save_step_draft),
+            apply_block_ops=ApplyBlockOps(get_step_draft, save_step_draft),
             create_course=create_course,
             update_course_meta=update_course_meta,
             archive_course=ArchiveCourse(uow_factory),
@@ -314,4 +358,11 @@ def assemble_authoring(
         ),
         get_access_rules=GetAccessRules(uow_factory, identity),
         set_access_rule=SetAccessRule(uow_factory, identity, groups),
+        get_translations=GetTranslations(uow_factory, translations),
+        save_translations=SaveTranslations(uow_factory, translations),
+        review_translations=ReviewTranslations(uow_factory, translations),
+        get_block_variants=GetBlockVariants(uow_factory, block_variants),
+        save_block_variant=SaveBlockVariant(uow_factory, block_variants),
+        delete_block_variant=DeleteBlockVariant(uow_factory, block_variants),
+        review_block_variant=ReviewBlockVariant(uow_factory, block_variants),
     )

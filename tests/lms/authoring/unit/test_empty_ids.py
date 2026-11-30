@@ -18,8 +18,8 @@ from app.modules.lms.domain.step_content import (
 EMPTY_IDS: dict[str, Any] = {
     "title": "Rules",
     "blocks": [
-        {"id": "", "type": "text", "markdown": "A"},
-        {"id": "", "type": "text", "markdown": "B"},
+        {"id": "", "type": "text", "html": "A"},
+        {"id": "", "type": "text", "html": "B"},
         {
             "id": "",
             "type": "test",
@@ -90,8 +90,8 @@ def test_known_ids_stay_while_empty_ones_are_replaced() -> None:
     data = {
         "title": "T",
         "blocks": [
-            {"id": "known001", "type": "text", "markdown": "old"},
-            {"id": "", "type": "text", "markdown": "new"},
+            {"id": "known001", "type": "text", "html": "old"},
+            {"id": "", "type": "text", "html": "new"},
         ],
     }
 
@@ -119,7 +119,7 @@ def test_add_only_edits_drop_empty_ids_from_what_they_append() -> None:
     base = {"title": "T", "blocks": [{"id": "b1", "type": "test", "questions": []}]}
     question = {"id": "", "type": "single", "prompt": "p", "options": [{"id": ""}]}
 
-    with_block = with_block_appended(base, {"id": "", "type": "text", "markdown": "x"})
+    with_block = with_block_appended(base, {"id": "", "type": "text", "html": "x"})
     with_question = with_question_appended(base, "b1", question)
 
     assert "id" not in with_block["blocks"][1]

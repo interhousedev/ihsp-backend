@@ -261,10 +261,10 @@ async def test_a_new_revision_is_what_students_read_after_publishing(
     old = await learning.get_step_view.execute(student, course.id, step_id)
 
     await publish_version(
-        maker, course, [("s1", content("New", text_block(markdown="Fresh.")))]
+        maker, course, [("s1", content("New", text_block(html="Fresh.")))]
     )
     new = await learning.get_step_view.execute(student, course.id, step_id)
 
     assert (old.title, new.title) == ("Old", "New")
     assert new.revision_id != old.revision_id
-    assert new.blocks[0].markdown == "Fresh."  # type: ignore[union-attr]
+    assert new.blocks[0].html == "Fresh."  # type: ignore[union-attr]

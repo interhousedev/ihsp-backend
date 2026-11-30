@@ -13,6 +13,7 @@ from app.shared.contracts.lms_blocks import (
     step_brief,
 )
 from app.shared.lms_scopes import MODULES_WRITE
+from app.shared.rich_text import markdown_to_html
 
 from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import Field
@@ -75,7 +76,11 @@ def register(kit: ToolKit) -> None:
                     "steps": [
                         {
                             "title": st.title,
-                            "blocks": [build_text_block(step_brief(st, language))],
+                            "blocks": [
+                                build_text_block(
+                                    markdown_to_html(step_brief(st, language))
+                                )
+                            ],
                         }
                         for st in s.steps
                     ],

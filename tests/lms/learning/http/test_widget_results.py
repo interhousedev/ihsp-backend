@@ -129,7 +129,14 @@ async def test_hidden_tests_are_served_only_to_enrolled_students(
     assert ok.status_code == 200
     assert ok.json() == {
         "tests": [
-            {"id": "t", "name": "x is 2", "hidden": True, "code": "assert x == 2"}
+            {
+                "id": "t",
+                "name": "x is 2",
+                "hidden": True,
+                "code": "assert x == 2",
+                "stdin": "",
+                "expected_stdout": "",
+            }
         ]
     }
     assert "no-store" in ok.headers["cache-control"]

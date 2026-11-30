@@ -21,14 +21,22 @@ class FakeFilesApi:
         """Start with no files."""
         self.files: dict[UUID, FileRef] = {}
 
-    def add_file(self, *, status: str = "ready") -> FileRef:
+    def add_file(
+        self,
+        *,
+        status: str = "ready",
+        owner_id: UUID | None = None,
+        scope: FileScope = FileScope.COURSE,
+        purpose: FilePurpose = FilePurpose.LINK,
+        name: str = "picture.png",
+    ) -> FileRef:
         """Register a file and return its reference."""
         ref = FileRef(
             id=new_id(),
-            owner_id=new_id(),
-            scope=FileScope.COURSE,
-            purpose=FilePurpose.LINK,
-            name="picture.png",
+            owner_id=owner_id or new_id(),
+            scope=scope,
+            purpose=purpose,
+            name=name,
             content_type="image/png",
             byte_size=10,
             status=status,
@@ -89,7 +97,7 @@ class FakeFilesApi:
         expires_days: int | None = None,
     ) -> FileRef:
         """Register a new file."""
-        return self.add_file()
+        return self.add_file(owner_id=owner_id, scope=scope, purpose=purpose, name=name)
 
     async def check_access(self, file_id: UUID, actor: Actor) -> bool:
         """Everyone may read."""

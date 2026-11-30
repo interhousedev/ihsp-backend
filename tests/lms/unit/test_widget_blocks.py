@@ -60,7 +60,7 @@ def _content() -> StepContent:
                 },
                 {
                     "type": "code",
-                    "language": "python",
+                    "runtime": "python",
                     "starter": "def f():\n    pass",
                     "solution": "SECRET_SOLUTION",
                     "tests": [

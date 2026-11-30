@@ -12,8 +12,9 @@ from app.modules.lms.application.learning.views import (
     LearningHiddenTestsView,
 )
 from app.shared.actor import Actor
+from app.shared.contracts.lms_blocks import CodeRuntime
 
-from fastapi import Depends, Response
+from fastapi import Depends, Query, Response
 
 # A widget reports once per run or submit; the bound stops a script from
 # hammering the route (the result is self-reported and stored unverified).
@@ -56,8 +57,12 @@ async def get_hidden_tests(
     response: Response,
     actor: Annotated[Actor, Depends(get_actor)],
     container: Annotated[Container, Depends(get_container)],
+    runtime: Annotated[
+        CodeRuntime | None,
+        Query(description="The language the learner picked; default: the block's."),
+    ] = None,
 ) -> LearningHiddenTestsView:
-    """Return the hidden tests of a graded code block to run them on submit."""
+    """Return the hidden tests of a graded code block (of one language) to run them."""
     response.headers["Cache-Control"] = PRIVATE_NO_STORE
     await container.rate_limiter.hit(
         f"lms:hidden-tests:{actor.user_id}",
@@ -66,6 +71,6 @@ async def get_hidden_tests(
     )
     learning = container.lms.learning
     view: LearningHiddenTestsView = await learning.get_hidden_tests.execute(
-        actor, course_id, step_id, block_id
+        actor, course_id, step_id, block_id, runtime
     )
     return view

@@ -45,7 +45,13 @@ def register(kit: ToolKit) -> None:
 
         Appends to the draft; nothing is published. Example: sections=[{"title":
         "Week 1", "steps": [{"title": "Intro", "blocks": [{"type": "text",
-        "markdown": "Hello"}]}]}]. A lesson video uploaded over HTTP (POST
+        "html": "<p>Hello</p>"}]}]}]. Text blocks take sanitized HTML (tags: p,
+        br, h2-h4, strong, em, u, s, code, pre, blockquote, ul, ol, li, a, img,
+        table, thead, tbody, tr, th, td, hr, sub, sup, iframe with an https
+        src, title and height; math only as <span
+        class="math-inline"> or "math-display" holding TeX). An iframe of a site
+        not approved (list_block_types, embed providers) shows as a link. A
+        lesson video uploaded over HTTP (POST
         /v1/files with purpose `lms_video`) goes in as {"type": "video_file",
         "file_id": "..."}. list_block_types shows every block type. Check the
         result with get_course.

@@ -44,7 +44,7 @@ def register(kit: ToolKit) -> None:
                 "links": kit.deps.web_links.course_step(course_id, step_id),
             },
             "title",
-            "blocks[].markdown",
+            "blocks[].html",
             "blocks[].caption",
             "blocks[].external_url",
         )

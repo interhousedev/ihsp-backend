@@ -239,10 +239,10 @@ async def test_a_long_step_is_shortened_and_one_block_can_be_read_whole(
     a: Author,
 ) -> None:
     """Over 10 000 characters the blocks are cut; `block` reads one in full."""
-    long_text = "x" * 9000
+    long_text = "<p>" + "x" * 9000 + "</p>"
     a.step.blocks = [
-        {"id": "b1", "type": "text", "markdown": long_text},
-        {"id": "b2", "type": "text", "markdown": long_text},
+        {"id": "b1", "type": "text", "html": long_text},
+        {"id": "b2", "type": "text", "html": long_text},
     ]
 
     _, short = await a.run("get_step_draft", {"step_id": str(a.step.id)})
@@ -250,7 +250,7 @@ async def test_a_long_step_is_shortened_and_one_block_can_be_read_whole(
 
     assert short["untrusted_data"]["note"].startswith("Some blocks are shortened")
     assert short["untrusted_data"]["blocks"][0]["shortened"] is True
-    assert whole["untrusted_data"]["blocks"][0]["markdown"] == long_text
+    assert whole["untrusted_data"]["blocks"][0]["html"] == long_text
 
 
 async def test_a_step_of_another_course_is_refused(a: Author) -> None:
@@ -306,7 +306,7 @@ async def test_apply_outline_shows_the_tree_and_creates_only_new_parts(
     created = sent["untrusted_data"]["created_steps"]
     assert [s["title"] for s in created] == ["One-sided", "Definition"]
     new = a.world.steps[UUID(created[1]["step_id"])]
-    assert new.via == "ai" and new.blocks[0]["markdown"] == "Goals"
+    assert new.via == "ai" and new.blocks[0]["html"] == "<p>Goals</p>"
 
 
 async def test_an_outline_with_nothing_new_is_not_proposed(a: Author) -> None:
@@ -374,7 +374,7 @@ async def test_replace_step_keeps_blocks_by_number_and_lists_removed_ones(
         "lock_version": 0,
         "title": "Limits: the idea",
         "blocks": [
-            {"type": "text", "markdown": "### Idea\nApproaching a value."},
+            {"type": "text", "html": "<h3>Idea</h3><p>Approaching a value.</p>"},
             {"type": "keep", "block": 2},
         ],
     }
@@ -382,7 +382,7 @@ async def test_replace_step_keeps_blocks_by_number_and_lists_removed_ones(
     chat_id, card = await a.propose("replace_step_content", args)
     assert card.preview is not None
     assert card.preview.items == [
-        "Text: ### Idea",
+        "Text: Idea",
         "Block 2 kept: Flash cards: 1",
         "Block 1 removed: Text: A limit is the value a function approaches.",
     ]
@@ -400,7 +400,7 @@ async def test_a_stale_lock_version_asks_the_model_to_reread(a: Author) -> None:
         "step_id": str(a.step.id),
         "lock_version": 7,
         "title": "T",
-        "blocks": [{"type": "text", "markdown": "x"}],
+        "blocks": [{"type": "text", "html": "<p>x</p>"}],
     }
 
     call, sent = await a.run("replace_step_content", args)
@@ -413,15 +413,18 @@ async def test_a_stale_lock_version_asks_the_model_to_reread(a: Author) -> None:
 async def test_an_append_keeps_what_the_teacher_saved_meanwhile(a: Author) -> None:
     """An approved append reads the fresh draft: the editor's change survives."""
     chat_id, card = await a.propose(
-        "add_text_block", {"step_id": str(a.step.id), "markdown": "More."}
+        "add_text_block", {"step_id": str(a.step.id), "html": "<p>More.</p>"}
     )
-    a.step.blocks.append({"id": "b-mine", "type": "text", "markdown": "Mine."})
+    a.step.blocks.append({"id": "b-mine", "type": "text", "html": "<p>Mine.</p>"})
     a.step.lock_version = 5  # the teacher saved in the editor meanwhile
 
     sent = await a.approve(chat_id, card)
 
     assert sent["untrusted_data"]["block"] == 4
-    assert [b.get("markdown") for b in a.step.blocks[2:]] == ["Mine.", "More."]
+    assert [b.get("html") for b in a.step.blocks[2:]] == [
+        "<p>Mine.</p>",
+        "<p>More.</p>",
+    ]
 
 
 async def test_create_step_refuses_a_duplicate_and_adds_a_new_one(a: Author) -> None:

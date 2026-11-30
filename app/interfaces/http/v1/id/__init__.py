@@ -8,6 +8,9 @@ from app.interfaces.http.v1.id.login.router import router as login_router
 from app.interfaces.http.v1.id.personal_tokens.router import (
     router as personal_tokens_router,
 )
+from app.interfaces.http.v1.id.profile_privacy.router import (
+    router as profile_privacy_router,
+)
 from app.interfaces.http.v1.id.recovery.router import router as recovery_router
 from app.interfaces.http.v1.id.telegram.router import router as telegram_router
 
@@ -22,4 +25,5 @@ ROUTERS: list[APIRouter] = [
     connectors_router,
     factors_router,
     personal_tokens_router,
+    profile_privacy_router,
 ]

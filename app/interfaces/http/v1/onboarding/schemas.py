@@ -1,5 +1,6 @@
 """Response bodies of the onboarding routes."""
 
+from datetime import datetime
 from typing import Literal
 
 from app.interfaces.http.v1.certificates.schemas import CertificateEntryResponse
@@ -44,3 +45,11 @@ class RefreshEmisOut(BaseModel):
     """The caller's certificates after the EMIS import."""
 
     entries: list[CertificateEntryResponse]
+
+
+class WelcomeTourOut(BaseModel):
+    """Whether the caller finished the ecosystem welcome tour."""
+
+    completed_at: datetime | None = Field(
+        description="When the tour was finished or skipped; null while it is not."
+    )

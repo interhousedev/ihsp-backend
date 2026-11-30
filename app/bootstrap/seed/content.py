@@ -17,6 +17,7 @@ from app.modules.admin.domain.broadcast import BroadcastStatus, CreatedVia
 from app.modules.lms.domain.authoring.enums import Visibility
 from app.modules.lms.domain.authoring.errors import SlugTakenError
 from app.shared.actor import Actor, Role
+from app.shared.rich_text import markdown_to_html
 
 import structlog
 
@@ -83,7 +84,7 @@ async def seed_course(container: Container, admin_id: UUID) -> UUID | None:
     commands = authoring.draft_commands
     section = await commands.create_section(actor, course.id, "Basics", via_mcp=False)
     blocks: list[tuple[str, dict[str, Any]]] = [
-        ("What is a derivative", build_text_block(LESSON_TEXT)),
+        ("What is a derivative", build_text_block(markdown_to_html(LESSON_TEXT))),
         ("Check yourself", build_test_block(None, QUESTIONS)),
         ("Flash cards", build_flashcards_block(CARDS)),
     ]

@@ -63,3 +63,6 @@ deploy.local.env
 # raw materials, never pushed
 temp-*
 .local-logs/
+
+# MkDocs build output
+site/

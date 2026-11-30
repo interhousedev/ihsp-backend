@@ -5,7 +5,9 @@ from datetime import datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
-LessonTask = Literal["lms_tutor", "lms_video_checks", "lms_badge_draft"]
+LessonTask = Literal[
+    "lms_tutor", "lms_video_checks", "lms_badge_draft", "lms_translation"
+]
 
 
 class LessonModel(Protocol):

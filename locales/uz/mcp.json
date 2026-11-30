@@ -32,6 +32,7 @@
   "mcp-release-2026-12-mcp-4": "Oʻquv tarixingiz: kurslardagi natijalar, urinishlar, AI tekshiruvlari, sertifikatlar va nishonlar.",
   "mcp-release-2026-12-mcp-5": "Topshirilgan uy vazifalarini baholash.",
   "mcp-release-2026-12-mcp-6": "Universitetga qabul: arizangiz, hujjatlar, rejalar, taqvim, qabul xodimlari uchun esa ularning talabalari.",
+  "mcp-release-2026-12-mcp-7": "Fanlaringiz savollar banki va kurslaringiz sertifikatlari.",
   "mcp-idempotency-conflict": "Bu idempotency_key boshqa argumentlar bilan ishlatilgan. Yangisini kiriting.",
   "mcp-idempotency-in-progress": "Bu idempotency_key bilan birinchi chaqiruv hali bajarilmoqda. Birozdan keyin qayta urinib koʼring."
 }

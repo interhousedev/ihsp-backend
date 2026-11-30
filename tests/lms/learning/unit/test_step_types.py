@@ -236,7 +236,7 @@ def test_video_block_renders_and_ids_are_assigned() -> None:
 
 
 def test_old_content_still_loads() -> None:
-    raw = {"title": "s", "blocks": [{"id": "b", "type": "text", "markdown": "m"}]}
+    raw = {"title": "s", "blocks": [{"id": "b", "type": "text", "html": "m"}]}
     assert StepContent.model_validate(raw).blocks[0].type == "text"
 
 

@@ -1,7 +1,7 @@
 """Input models and builders of LMS step blocks, shared by the MCP server and the AI.
 
 The LMS Course MCP server and the course author assistant add the same kinds of blocks
-(Markdown text, tests, flash cards) to a draft step. The argument models below are
+(HTML text, tests, flash cards) to a draft step. The argument models below are
 what both show to a model as a JSON schema, and the builders turn them into blocks in
 the shape of the LMS ``Block`` contract. Ids are left empty: the server assigns random
 ids to blocks, questions, options and cards (LMS-23).
@@ -11,12 +11,27 @@ from collections.abc import Callable
 from typing import Annotated, Any, ClassVar, Final, Literal, get_args
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from app.shared.rich_text import sanitize_html
+
+from pydantic import BaseModel, Field, field_validator
+
+TEXT_HTML_HELP: Final = (
+    "HTML: headings from h3; img https or /files/; math in "
+    '<span class="math-inline"> or "math-display"; <iframe src="https://..."> '
+    "embeds (unapproved sites become links)."
+)
 
 
 class BlockInputError(ValueError):
     """The arguments are well formed but break a rule; the text says which one."""
 
+
+CodeRuntime = Literal[
+    "javascript", "sql", "python", "c", "cpp", "r", "haskell", "web", "validate"
+]
+"""Runtime profile ids of a code block; the LMS registry describes each one."""
+CodeGrading = Literal["browser", "isolated"]
+ValidateFormat = Literal["yaml", "json", "toml", "ini"]
 
 # - - - Argument models - - -
 
@@ -44,7 +59,7 @@ class FlashcardInput(BaseModel):
 
 CardList = Annotated[
     list[FlashcardInput],
-    Field(min_length=1, max_length=200, description="Cards to add (at most 200)."),
+    Field(min_length=1, max_length=200, description="Cards to add."),
 ]
 
 
@@ -60,10 +75,7 @@ class OptionInput(BaseModel):
     correct: bool = Field(default=False, description="True for a correct option.")
     pinned: bool = Field(
         default=False,
-        description=(
-            "Keep this option in place when options are shuffled, "
-            'e.g. "None of the above".'
-        ),
+        description='Stays in place on shuffle, e.g. "None of the above".',
     )
 
 
@@ -91,7 +103,7 @@ class VariableInput(BaseModel):
 
 
 class QuestionInput(BaseModel):
-    """A test question. Fill the fields that belong to its type."""
+    """A test question; fill the fields of its type."""
 
     type: Literal[
         "single",
@@ -109,15 +121,20 @@ class QuestionInput(BaseModel):
     ] = Field(
         description=(
             "single: one correct option; multiple: several; text; number; "
-            "sorting: `items` in the right order; matching: `pairs`; "
-            "table: `rows`, `columns`, `correct_cells`; blanks: `blanks`; "
-            "random_number: `variables` and `formula`; formula: `expression`; "
-            "code: optional `expected_outputs`; free: graded by a teacher."
+            "sorting: `items` in order; matching: `pairs`; "
+            "table: `rows`, `columns`, `correct_cells`; blanks; "
+            "random_number: `variables`, `formula`; formula: `expression`; "
+            "code: optional `expected_outputs`; free: teacher-graded."
         )
     )
     prompt: str = Field(min_length=1, max_length=2000, description="Question text.")
     points: int = Field(
         default=1, ge=1, le=100, description="Score for a right answer."
+    )
+    passage: str = Field(
+        default="",
+        max_length=50_000,
+        description="Exam reading passage, HTML.",
     )
     explanation: str | None = Field(
         default=None,
@@ -208,7 +225,7 @@ class QuestionInput(BaseModel):
 
 
 class QuizSettingsInput(BaseModel):
-    """Settings of a test block; omitted fields get the defaults shown."""
+    """Test block settings."""
 
     max_attempts: int | None = Field(
         default=None, ge=1, le=100, description="Attempts per student; null: unlimited."
@@ -235,9 +252,9 @@ QuestionList = Annotated[
 # - - - Builders - - -
 
 
-def build_text_block(markdown: str) -> dict[str, Any]:
-    """Return a text block."""
-    return {"id": "", "type": "text", "markdown": markdown}
+def build_text_block(html: str) -> dict[str, Any]:
+    """Return a text block; the HTML is sanitized."""
+    return {"id": "", "type": "text", "html": sanitize_html(html)}
 
 
 def build_video_block(url: str, caption: str = "") -> dict[str, Any]:
@@ -296,6 +313,7 @@ def build_question(question: QuestionInput) -> dict[str, Any]:
         "prompt": question.prompt,
         "points": question.points,
         "explanation": question.explanation or None,
+        "passage": question.passage,
     }
     if question.type in ("single", "multiple"):
         result["options"] = _options(question)
@@ -429,18 +447,24 @@ def _number_answer(question: QuestionInput) -> dict[str, Any]:
 
 
 class TextBlockInput(BaseModel):
-    """A Markdown text block (LaTeX goes between ``$...$`` or ``$$...$$``)."""
+    """An HTML text block."""
 
     catalog: ClassVar[dict[str, Any]] = {
-        "examples": [{"type": "text", "markdown": "# Title"}]
+        "examples": [{"type": "text", "html": "<h3>Title</h3><p>Text.</p>"}]
     }
 
     type: Literal["text"] = "text"
-    markdown: str = Field(
+    html: str = Field(
         min_length=1,
         max_length=30_000,
-        description="Markdown. Headings, lists, tables, code and LaTeX are allowed.",
+        description=TEXT_HTML_HELP,
     )
+
+    @field_validator("html")
+    @classmethod
+    def _clean(cls, value: str) -> str:
+        """Keep only allowlisted HTML."""
+        return sanitize_html(value)
 
 
 class TestBlockInput(BaseModel):
@@ -537,9 +561,13 @@ class H5PBlockInput(BaseModel):
     catalog: ClassVar[dict[str, Any]] = {
         "examples": [{"type": "h5p", "title": "Drag the words"}],
         "notes": (
-            "package_id is the id of an H5P package uploaded in the course "
-            "editor; no tool uploads H5P. Leave it out to add an empty block "
-            "that a teacher fills in the editor."
+            "package_id is the id of an H5P package: upload the .h5p file with "
+            "upload_asset(kind='h5p') and copy its `block` (package_id, "
+            "main_library, title). An H5P interactive video is the same: a "
+            ".h5p whose main_library is H5P.InteractiveVideo goes in an h5p "
+            "block (the interactive_video type is for a plain video link or "
+            "file with our own checkpoints). Leave package_id out to add an "
+            "empty block that a teacher fills in the editor."
         ),
     }
 
@@ -556,9 +584,26 @@ class H5PBlockInput(BaseModel):
     )
 
 
+class InteractionOptionInput(BaseModel):
+    """An answer option of an interactive video question, with its feedback."""
+
+    id: str = Field(
+        default="", max_length=40, description="Keep the id from get_step on update."
+    )
+    text: str = Field(min_length=1, max_length=1000)
+    correct: bool = False
+    pinned: bool = False
+    feedback: str = Field(
+        default="", max_length=1000, description="Shown when this option is chosen."
+    )
+
+
 class InteractionInput(BaseModel):
     """A pause of an interactive video: a question, a note or a link."""
 
+    id: str = Field(
+        default="", max_length=40, description="Keep the id from get_step on update."
+    )
     at_sec: float = Field(ge=0, le=24 * 3600, description="Second of the pause.")
     kind: Literal["question", "note", "link"] = Field(
         default="question", description="What the pause shows."
@@ -566,7 +611,7 @@ class InteractionInput(BaseModel):
     text: str = Field(
         default="", max_length=2000, description="Question, note or link text."
     )
-    options: list[OptionInput] = Field(
+    options: list[InteractionOptionInput] = Field(
         default_factory=list,
         max_length=10,
         description="Answer options (question only).",
@@ -574,6 +619,30 @@ class InteractionInput(BaseModel):
     multiple: bool = Field(default=False, description="Several right options.")
     url: str = Field(default="", max_length=2000, description="Link target (http/s).")
     points: float = Field(default=1.0, ge=0, le=100, description="Score.")
+    required: bool = Field(
+        default=True, description="Must be answered to complete the video."
+    )
+    pause: bool = Field(default=True, description="Stop the video at `at_sec`.")
+    feedback_correct: str = Field(default="", max_length=1000)
+    feedback_incorrect: str = Field(default="", max_length=1000)
+
+
+class VideoCaptionInput(BaseModel):
+    """A WebVTT caption track: an uploaded `lms_captions` file or an https URL."""
+
+    lang: Literal["uz", "ru", "en"]
+    label: str = Field(min_length=1, max_length=60)
+    file_id: UUID | None = Field(default=None, description="Uploaded .vtt file.")
+    url: str = Field(default="", max_length=2000, description="https .vtt URL.")
+    default: bool = False
+
+
+class VideoTranscriptInput(BaseModel):
+    """A transcript in one language: plain text or an uploaded file."""
+
+    lang: Literal["uz", "ru", "en"]
+    text: str = Field(default="", max_length=100_000)
+    file_id: UUID | None = None
 
 
 class InteractiveVideoBlockInput(BaseModel):
@@ -612,6 +681,12 @@ class InteractiveVideoBlockInput(BaseModel):
     caption: str = Field(default="", max_length=500, description="Caption.")
     interactions: list[InteractionInput] = Field(
         default_factory=list, max_length=100, description="Pauses of the video."
+    )
+    captions: list[VideoCaptionInput] = Field(
+        default_factory=list, max_length=3, description="One track per language."
+    )
+    transcripts: list[VideoTranscriptInput] = Field(
+        default_factory=list, max_length=3, description="One per language."
     )
 
 
@@ -677,17 +752,54 @@ class ExamBlockInput(BaseModel):
     kind: Literal["sat", "ap", "custom"] = "custom"
     directions: str = Field(default="", max_length=5000)
     reference_sheet: str = Field(default="", max_length=20_000)
-    calculator: Literal["none", "scientific", "graphing"] = "none"
+    calculator: Literal["none", "scientific", "graphing", "desmos"] = "none"
     sections: list[ExamSectionInput] = Field(default_factory=list, max_length=6)
     scaling: ExamScalingInput | None = Field(default=None)
+    break_sec: int = Field(
+        default=0, ge=0, le=3600, description="Optional break between sections."
+    )
+    allow_back: bool = Field(
+        default=True, description="False: no going back to earlier questions."
+    )
+    shuffle_questions: bool = False
+    shuffle_options: bool = False
+    results: Literal["full", "score", "none"] = Field(
+        default="full",
+        description="After the exam: full (scores and review), score or none.",
+    )
+    max_attempts: int = Field(default=1, ge=1, le=10)
 
 
 class CodeTestInput(BaseModel):
-    """A test of a code block; hidden tests show only their name to students."""
+    """A test of a code block: an assertion script or stdin/expected stdout."""
 
+    id: str = Field(
+        default="", max_length=40, description="Keep the id from get_step on update."
+    )
     name: str = Field(default="", max_length=200)
-    code: str = Field(default="", max_length=5000)
-    hidden: bool = False
+    code: str = Field(default="", max_length=5000, description="Assertion script.")
+    stdin: str = Field(default="", max_length=10_000)
+    expected_stdout: str = Field(default="", max_length=10_000)
+    hidden: bool = Field(default=False, description="Students see only the name.")
+
+
+class WebFilesInput(BaseModel):
+    """Starter files of a web preview exercise."""
+
+    html: str = Field(default="", max_length=20_000)
+    css: str = Field(default="", max_length=20_000)
+    js: str = Field(default="", max_length=20_000)
+
+
+class CodeVariantInput(BaseModel):
+    """The starter code, solution and tests of one language of a code block."""
+
+    starter_code: str = Field(default="", max_length=20_000)
+    solution: str = Field(default="", max_length=20_000)
+    tests: list[CodeTestInput] = Field(default_factory=list, max_length=30)
+
+
+MULTI_LANGUAGE_EXCLUDED: Final = frozenset({"web", "validate"})
 
 
 class CodeBlockInput(BaseModel):
@@ -697,40 +809,99 @@ class CodeBlockInput(BaseModel):
         "examples": [
             {
                 "type": "code",
-                "language": "python",
+                "runtime": "python",
                 "instructions": "Print the sum of 2 and 3.",
                 "starter": "# your code",
                 "tests": [{"name": "sum", "code": "assert True"}],
-            }
-        ]
+            },
+            {
+                "type": "code",
+                "runtime": "c",
+                "grading": "isolated",
+                "tests": [{"name": "sum", "stdin": "2 3", "expected_stdout": "5"}],
+            },
+            {
+                "type": "code",
+                "runtime": "python",
+                "languages": ["python", "cpp"],
+                "instructions": "Print the sum of two numbers.",
+                "starter": "a, b = map(int, input().split())",
+                "tests": [{"name": "sum", "stdin": "2 3", "expected_stdout": "5"}],
+                "variants": {
+                    "cpp": {
+                        "starter_code": "#include <iostream>\nint main() {}",
+                        "tests": [
+                            {"name": "sum", "stdin": "2 3", "expected_stdout": "5"}
+                        ],
+                    }
+                },
+            },
+        ],
+        "notes": (
+            "languages (optional) lets the learner pick a runtime; runtime is the "
+            "default and the block's own starter/solution/tests belong to it, while "
+            "variants maps every other language to its starter_code, solution and "
+            "tests. web and validate cannot be combined. "
+            "grading=isolated (hidden tests run on the server) works for c, cpp, "
+            "python, javascript and sql. web uses web_files; validate uses "
+            "validate_format and an optional json_schema. Limits default to the "
+            "runtime's own."
+        ),
     }
 
     type: Literal["code"] = "code"
-    language: Literal["python", "javascript", "sql"] = "python"
+    runtime: CodeRuntime = "python"
     instructions: str = Field(default="", max_length=5000)
     starter: str = Field(default="", max_length=20_000)
     solution: str = Field(default="", max_length=20_000)
     tests: list[CodeTestInput] = Field(default_factory=list, max_length=30)
-    time_limit_ms: int = Field(default=5000, ge=1000, le=30_000)
+    stdin_sample: str = Field(default="", max_length=10_000)
+    time_limit_ms: int | None = Field(default=None, ge=1000, le=60_000)
+    memory_mb: int | None = Field(default=None, ge=16, le=2048)
+    grading: CodeGrading = "browser"
     graded: bool = False
+    validate_format: ValidateFormat | None = None
+    json_schema: dict[str, Any] | None = None
+    web_files: WebFilesInput | None = None
+    languages: list[CodeRuntime] = Field(default_factory=list, max_length=8)
+    variants: dict[CodeRuntime, CodeVariantInput] = Field(default_factory=dict)
 
 
 class HtmlBlockInput(BaseModel):
-    """A custom HTML widget, served in a sandbox."""
+    """A custom HTML widget served in a sandbox, or an embed of an approved site."""
 
     catalog: ClassVar[dict[str, Any]] = {
-        "examples": [{"type": "html", "title": "Pendulum", "height_px": 500}],
+        "examples": [
+            {"type": "html", "title": "Pendulum", "height_px": 500},
+            {
+                "type": "html",
+                "source": "embed",
+                "embed_url": "https://scratch.mit.edu/projects/123456",
+            },
+        ],
         "notes": (
-            "package_id is the id of an HTML package uploaded in the course "
-            "editor; no tool uploads it. Leave it out to add an empty widget "
-            "that a teacher fills in the editor."
+            "source=upload: package_id is the id of an HTML widget: upload an "
+            ".html file or a .zip with index.html at its root with "
+            "upload_asset(kind='html_widget') and copy its `block`. Leave it "
+            "out to add an empty widget that a teacher fills in the editor. "
+            "source=embed: embed_url is a Scratch, YouTube, Vimeo, GeoGebra or "
+            "Desmos page."
         ),
     }
 
     type: Literal["html"] = "html"
     title: str = Field(default="", max_length=200)
+    source: Literal["upload", "embed"] = "upload"
     package_id: UUID | None = Field(
         default=None, description="ID of an uploaded HTML package, if there is one."
+    )
+    embed_url: str = Field(
+        default="", max_length=2000, description="Provider page URL (source=embed)."
+    )
+    allowed_sources: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Approved origins the uploaded widget may frame.",
     )
     height_px: int = Field(default=600, ge=200, le=2000)
     allow_fullscreen: bool = False
@@ -787,6 +958,10 @@ class AiReviewBlockInput(BaseModel):
         default_factory=list, max_length=10
     )
     web_search: bool = False
+    external_sources: bool = Field(
+        default=True,
+        description="The reviewer may read public GitHub or Google Drive links.",
+    )
     private_topics: list[Annotated[str, Field(max_length=200)]] = Field(
         default_factory=list, max_length=30
     )
@@ -840,7 +1015,7 @@ def build_block(block: AuthorBlockInput) -> dict[str, Any]:
         BlockInputError: The block breaks a rule of its type.
     """
     if isinstance(block, TextBlockInput):
-        return build_text_block(block.markdown)
+        return build_text_block(block.html)
     if isinstance(block, VideoBlockInput):
         return build_video_block(block.url, block.caption)
     if isinstance(block, UploadedVideoBlockInput):
@@ -875,10 +1050,10 @@ def _build_rich_block(block: AuthorBlockInput) -> dict[str, Any]:
     if isinstance(block, ExamBlockInput):
         return _exam(block)
     if isinstance(block, CodeBlockInput):
-        data = block.model_dump(exclude={"tests"})
-        tests = [{"id": "", **t.model_dump()} for t in block.tests]
-        return {"id": "", **data, "tests": tests}
+        return _code(block)
     if isinstance(block, HtmlBlockInput):
+        if block.source == "embed" and not block.embed_url.strip():
+            raise BlockInputError("an embed needs `embed_url`")
         data = block.model_dump(exclude={"package_id"})
         return {
             "id": "",
@@ -891,14 +1066,6 @@ def _build_rich_block(block: AuthorBlockInput) -> dict[str, Any]:
     raise BlockInputError(f"unsupported block type: {block.type}")
 
 
-def _options_of(options: list[OptionInput]) -> list[dict[str, Any]]:
-    """Return answer options in the API shape (ids left empty)."""
-    return [
-        {"id": "", "text": o.text, "correct": o.correct, "pinned": o.pinned}
-        for o in options
-    ]
-
-
 def _interactive_video(block: InteractiveVideoBlockInput) -> dict[str, Any]:
     """Return an interactive video block."""
     if block.file_id is None:
@@ -907,6 +1074,7 @@ def _interactive_video(block: InteractiveVideoBlockInput) -> dict[str, Any]:
     for item in block.interactions:
         if item.kind == "question" and len(item.options) < 2:
             raise BlockInputError("a question pause needs at least two options")
+    _check_tracks(block)
     upload = block.file_id is not None
     return {
         "id": "",
@@ -915,20 +1083,40 @@ def _interactive_video(block: InteractiveVideoBlockInput) -> dict[str, Any]:
         "url": "" if upload else block.url.strip(),
         "file_id": str(block.file_id) if upload else None,
         "caption": block.caption,
-        "interactions": [
-            {
-                "id": "",
-                "at_sec": i.at_sec,
-                "kind": i.kind,
-                "text": i.text,
-                "options": _options_of(i.options),
-                "multiple": i.multiple,
-                "url": i.url,
-                "points": i.points,
-            }
-            for i in block.interactions
-        ],
+        "interactions": [i.model_dump() for i in block.interactions],
+        "captions": [c.model_dump(mode="json") for c in block.captions],
+        "transcripts": [t.model_dump(mode="json") for t in block.transcripts],
     }
+
+
+def _check_tracks(block: InteractiveVideoBlockInput) -> None:
+    """Each caption needs a file or an https URL; each transcript text or a file."""
+    for track in block.captions:
+        if track.file_id is None and not track.url.startswith("https://"):
+            raise BlockInputError("a caption track needs `file_id` or an https `url`")
+    for transcript in block.transcripts:
+        if transcript.file_id is None and not transcript.text.strip():
+            raise BlockInputError("a transcript needs `text` or `file_id`")
+
+
+def _code(block: CodeBlockInput) -> dict[str, Any]:
+    """Return a code block; tests keep their ids so updates stay stable."""
+    data = block.model_dump(exclude={"tests", "variants"}, exclude_none=True)
+    if block.json_schema is not None:
+        data["json_schema"] = block.json_schema
+    tests = [t.model_dump() for t in block.tests]
+    if len({block.runtime, *block.languages}) > 1:
+        for name in {block.runtime, *block.languages}:
+            if name in MULTI_LANGUAGE_EXCLUDED:
+                raise BlockInputError(f"{name} code cannot have several languages")
+    variants = {
+        name: {
+            **v.model_dump(exclude={"tests"}),
+            "tests": [t.model_dump() for t in v.tests],
+        }
+        for name, v in block.variants.items()
+    }
+    return {"id": "", **data, "tests": tests, "variants": variants}
 
 
 EXAM_QUESTION_TYPES: Final = frozenset({"single", "multiple", "number", "text", "free"})
@@ -1033,7 +1221,7 @@ _BRIEF_LABELS: dict[str, tuple[str, str]] = {
 
 
 def step_brief(step: PlanStepInput, language: str) -> str:
-    """Return a planned step as the Markdown of its first text block."""
+    """Return a planned step as the Markdown of its first text block (convert it)."""
     goals_label, plan_label = _BRIEF_LABELS.get(language, _BRIEF_LABELS["en"])
     parts: list[str] = []
     if step.goals:

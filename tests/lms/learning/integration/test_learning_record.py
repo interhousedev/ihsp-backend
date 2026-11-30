@@ -119,6 +119,7 @@ async def test_ai_review_returns_verdict_only(
         source_reader=cast(Any, None),
         model=None,
         web=None,
+        sources=None,
         limits=cast(Any, None),
         rate_limiter=cast(Any, None),
         completion=cast(Any, None),

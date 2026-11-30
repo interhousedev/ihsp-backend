@@ -1,4 +1,4 @@
-"""GET /v1/me/onboarding and the certificates step."""
+"""GET /v1/me/onboarding, the certificates step and the welcome tour."""
 
 from app.interfaces.http.v1.certificates.schemas import CertificateEntryResponse
 from app.interfaces.http.v1.onboarding.deps import (
@@ -6,7 +6,11 @@ from app.interfaces.http.v1.onboarding.deps import (
     ContainerDep,
     StudentActor,
 )
-from app.interfaces.http.v1.onboarding.schemas import OnboardingOut, RefreshEmisOut
+from app.interfaces.http.v1.onboarding.schemas import (
+    OnboardingOut,
+    RefreshEmisOut,
+    WelcomeTourOut,
+)
 
 
 async def get_onboarding(container: ContainerDep, actor: AnyActor) -> OnboardingOut:
@@ -29,3 +33,15 @@ async def refresh_emis(container: ContainerDep, actor: StudentActor) -> RefreshE
     return RefreshEmisOut(
         entries=[CertificateEntryResponse.from_domain(e) for e in entries]
     )
+
+
+async def get_welcome(container: ContainerDep, actor: AnyActor) -> WelcomeTourOut:
+    """When the caller finished the welcome tour (null: show it)."""
+    done = await container.onboarding.get_welcome.execute(actor)
+    return WelcomeTourOut(completed_at=done)
+
+
+async def complete_welcome(container: ContainerDep, actor: AnyActor) -> WelcomeTourOut:
+    """Mark the welcome tour finished or skipped; it is not shown again."""
+    done = await container.onboarding.complete_welcome.execute(actor)
+    return WelcomeTourOut(completed_at=done)

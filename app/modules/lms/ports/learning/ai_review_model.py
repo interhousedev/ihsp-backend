@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Protocol
 
-from app.modules.lms.domain.learning.ai_review import ReviewAnswer
+from app.modules.lms.domain.learning.ai_review import ReviewAnswer, SourceRequest
 from app.shared.actor import Actor
 
 
@@ -18,6 +18,12 @@ class AiReviewModel(Protocol):
 
     async def finalize(self, source: str) -> str | None:
         """Return the OpenUI source fenced and validated (repaired when needed)."""
+        ...
+
+    async def request_sources(
+        self, *, system: str, messages: Sequence[dict[str, object]]
+    ) -> SourceRequest:
+        """Return the linked files the reviewer wants to read next, or done."""
         ...
 
 

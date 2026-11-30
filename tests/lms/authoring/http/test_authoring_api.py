@@ -50,8 +50,8 @@ async def api(
     return Api(client, switch)
 
 
-def _text(markdown: str) -> dict[str, Any]:
-    return {"type": "text", "markdown": markdown}
+def _text(html: str) -> dict[str, Any]:
+    return {"type": "text", "html": html}
 
 
 async def test_the_whole_authoring_flow_over_http(
@@ -174,7 +174,7 @@ async def test_stale_step_save_is_a_409_problem_with_their_version(
     assert response.status_code == 409
     assert response.headers["content-type"].startswith(PROBLEM)
     assert body["type"] == "common/conflict"
-    assert body["params"]["theirs"]["content"]["blocks"][0]["markdown"] == "Mine"
+    assert body["params"]["theirs"]["content"]["blocks"][0]["html"] == "Mine"
     assert body["params"]["theirs"]["lock_version"] == 1
 
 
@@ -348,8 +348,8 @@ async def test_checkpoint_history_restore_and_diff_endpoints(
     )
     assert [h["id"] for h in history.json()] == [checkpoint.json()["id"]]
     assert diff.json()["live"] is None
-    assert diff.json()["draft"]["blocks"][0]["markdown"] == "bad"
-    assert restored.json()["content"]["blocks"][0]["markdown"] == "good"
+    assert diff.json()["draft"]["blocks"][0]["html"] == "bad"
+    assert restored.json()["content"]["blocks"][0]["html"] == "good"
 
 
 async def test_versions_compare_restore_discard_and_preview_endpoints(
@@ -406,7 +406,7 @@ async def test_versions_compare_restore_discard_and_preview_endpoints(
     ]
     assert restored.json()["pending_count"] == 1
     assert preview.json()["preview"] is True
-    assert preview.json()["blocks"][0]["markdown"] == "v1"
+    assert preview.json()["blocks"][0]["html"] == "v1"
     assert discarded.json()["pending_count"] == 0
     assert missing.status_code == 404
     assert missing.json()["type"] == "lms/version-not-found"
@@ -459,8 +459,8 @@ async def test_saving_with_empty_ids_gets_server_ids(
             "content": {
                 "title": "Intro",
                 "blocks": [
-                    {"id": "", "type": "text", "markdown": "A"},
-                    {"id": "", "type": "text", "markdown": "B"},
+                    {"id": "", "type": "text", "html": "A"},
+                    {"id": "", "type": "text", "html": "B"},
                 ],
             },
             "lock_version": 0,

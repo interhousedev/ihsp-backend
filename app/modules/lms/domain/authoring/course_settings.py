@@ -66,6 +66,7 @@ class CourseSettings:
     enrolment_ends_at: datetime | None
     navigation: list[dict[str, Any]]
     tutor_enabled: bool
+    languages: list[str]
 
 
 def derive_publish_state(course: Course) -> str:
@@ -143,6 +144,13 @@ def clean_window(
     return starts, ends
 
 
+def clean_languages(value: list[str]) -> list[str]:
+    """Return the translation languages: known codes, each once, order kept."""
+    for item in value:
+        clean_choice("languages", item, LANGUAGES)
+    return list(dict.fromkeys(value))
+
+
 def default_navigation() -> list[dict[str, Any]]:
     """Return every section, none hidden."""
     return [{"key": key, "hidden": False} for key in NAV_KEYS]
@@ -170,6 +178,7 @@ def to_settings(course: Course) -> CourseSettings:
         enrolment_ends_at=course.enrolment_ends_at,
         navigation=list(course.navigation) or default_navigation(),
         tutor_enabled=course.tutor_enabled,
+        languages=list(course.languages),
     )
 
 
@@ -206,6 +215,7 @@ _CLEANERS: dict[str, Callable[[str, Any], Any]] = {
     "code": lambda f, v: _bounded(f, v, 32),
     "friendly_name": lambda f, v: _bounded(f, v, 255),
     "audience_group_ids": _clean_groups,
+    "languages": lambda f, v: clean_languages(v),
 }
 
 

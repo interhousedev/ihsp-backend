@@ -2,10 +2,12 @@
 
 from types import SimpleNamespace
 from typing import Any
+from uuid import UUID
 
 from app.interfaces.http.dependencies import get_actor
 from app.interfaces.http.v1.lms_learning import ROUTERS
 from app.modules.lms.application.badges import BadgeService
+from app.modules.lms.application.media_urls import media_urls
 from app.modules.lms.infrastructure.learning.uow import SqlLearningUnitOfWork
 from app.modules.lms.infrastructure.orm.badge import BadgeAward
 from app.modules.lms.wiring_learning import LearningServices
@@ -145,7 +147,10 @@ async def test_badge_is_designed_awarded_once_seen_and_shared(
     assert uploaded.status_code == 200, uploaded.text
     image_url = uploaded.json()["design"]["image_url"]
     (file_id,) = files.files
-    assert image_url == f"/files/{file_id}"
+    assert image_url == media_urls().badge(UUID(badge["id"]), file_id)
+    served = await badge_client.get(image_url)
+    assert served.status_code == 302
+    assert served.headers["location"] == f"https://storage.test/{file_id}?sig=abc"
     assert files.objects[file_id] == PNG
 
     kept = await badge_client.put(

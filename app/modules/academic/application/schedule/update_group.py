@@ -40,6 +40,8 @@ class UpdateGroup:
         name: str | None = None,
         current_semester: int | None = None,
         hidden: bool | None = None,
+        homeroom: str | None | Unset = UNSET,
+        students_hidden: bool | None = None,
     ) -> GroupDetailData:
         """Apply the fields that were sent; None clears curator or head student."""
         async with self.uow_factory() as uow:
@@ -54,22 +56,39 @@ class UpdateGroup:
                 await self._set_curator(uow, actor, group, curator_id)
             if not isinstance(head_student_id, Unset):
                 await self._set_head(uow, actor, group, head_student_id)
-            if hidden is not None and hidden != group.hidden:
-                group.hidden = hidden
-                uow.audit(
-                    AuditDraft(
-                        type="group.hidden_set" if hidden else "group.hidden_unset",
-                        user_id=None,
-                        actor_id=actor.user_id,
-                        metadata={"group_id": str(group.id)},
-                    )
-                )
+            await self._set_visibility(
+                uow, actor, group, homeroom, students_hidden, hidden
+            )
             if status is not None and status != group.status:
                 await self._set_status(uow, group, status)
             await uow.groups.save(group)
             detail = await build_group_detail(uow, self.identity, group)
             await uow.commit()
         return detail
+
+    @staticmethod
+    async def _set_visibility(
+        uow: ScheduleUnitOfWork,
+        actor: Actor,
+        group: Group,
+        homeroom: str | None | Unset,
+        students_hidden: bool | None,
+        hidden: bool | None,
+    ) -> None:
+        if not isinstance(homeroom, Unset):
+            group.homeroom = (homeroom or "").strip() or None
+        if students_hidden is not None:
+            group.students_hidden = students_hidden
+        if hidden is not None and hidden != group.hidden:
+            group.hidden = hidden
+            uow.audit(
+                AuditDraft(
+                    type="group.hidden_set" if hidden else "group.hidden_unset",
+                    user_id=None,
+                    actor_id=actor.user_id,
+                    metadata={"group_id": str(group.id)},
+                )
+            )
 
     @staticmethod
     async def _rename(uow: ScheduleUnitOfWork, group: Group, raw: str) -> None:

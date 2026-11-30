@@ -4,7 +4,10 @@ from dataclasses import asdict
 from typing import Any
 from uuid import UUID
 
-from app.modules.academic.application.marks.ports.rating import RatingSource
+from app.modules.academic.application.marks.ports.rating import (
+    AcademicYear,
+    RatingSource,
+)
 from app.modules.academic.application.marks.view_context import caller_locale
 from app.modules.academic.domain.marks.overall_rating import (
     Breakdown,
@@ -50,24 +53,18 @@ class GetOverallRating:
         self._clock = clock
         self._weights = weights
 
-    async def execute(self, actor: Actor, limit: int) -> dict[str, Any]:
-        """Return the year, the weights, the top rows and the caller's own row."""
-        limit = max(1, min(limit, MAX_LIMIT))
-        result: dict[str, Any] = {
-            "academic_year": None,
-            "weights": _weights(self._weights),
-            "total": 0,
-            "top": [],
-            "me": None,
-        }
+    async def place_of(self, user_id: UUID) -> int | None:
+        """Return the place of a student in the current year's rating, or None."""
         year = await self._source.academic_year(local_today(self._clock))
         if year is None:
-            return result
-        result["academic_year"] = {
-            "label": year.label,
-            "starts_on": year.starts_on,
-            "ends_on": year.ends_on,
-        }
+            return None
+        _, ranked = await self._ranked(year, "en")
+        return next((p for p, b in ranked if b.student_id == user_id), None)
+
+    async def _ranked(
+        self, year: AcademicYear, locale: str
+    ) -> tuple[dict[UUID, UserRef], list[tuple[int, Breakdown]]]:
+        """Rank every active student of the year; the users are returned too."""
         facts = await self._source.year_facts(year.starts_on, year.ends_on)
         users = await self._identity.get_users(
             sorted((f.student_id for f in facts), key=str)
@@ -77,7 +74,6 @@ class GetOverallRating:
             for f in facts
             if f.student_id in users and users[f.student_id].status is UserStatus.ACTIVE
         ]
-        locale = await caller_locale(self._identity, actor.user_id)
         certs = await self._certificates.for_students([f.student_id for f in facts])
         inputs = [
             RatingInput(
@@ -102,7 +98,28 @@ class GetOverallRating:
             )
             for f in facts
         ]
-        ranked = rank(inputs, self._weights)
+        return users, rank(inputs, self._weights)
+
+    async def execute(self, actor: Actor, limit: int) -> dict[str, Any]:
+        """Return the year, the weights, the top rows and the caller's own row."""
+        limit = max(1, min(limit, MAX_LIMIT))
+        result: dict[str, Any] = {
+            "academic_year": None,
+            "weights": _weights(self._weights),
+            "total": 0,
+            "top": [],
+            "me": None,
+        }
+        year = await self._source.academic_year(local_today(self._clock))
+        if year is None:
+            return result
+        result["academic_year"] = {
+            "label": year.label,
+            "starts_on": year.starts_on,
+            "ends_on": year.ends_on,
+        }
+        locale = await caller_locale(self._identity, actor.user_id)
+        users, ranked = await self._ranked(year, locale)
         top = ranked[:limit]
         mine = next((pb for pb in ranked if pb[1].student_id == actor.user_id), None)
         shown = {b.student_id: users[b.student_id] for _, b in top}

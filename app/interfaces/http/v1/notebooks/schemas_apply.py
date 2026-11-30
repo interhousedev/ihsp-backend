@@ -136,11 +136,11 @@ class BlockCard(_Loose):
 
 
 class TextBlock(_Loose):
-    """A Markdown text block."""
+    """A rich-text (sanitized HTML) block."""
 
     id: str = ""
     type: Literal["text"] = "text"
-    markdown: str = ""
+    html: str = ""
 
 
 class VideoBlock(_Loose):
@@ -205,7 +205,7 @@ class ExamBlock(_Loose):
     kind: Literal["sat", "ap", "custom"] = "custom"
     directions: str = ""
     reference_sheet: str = ""
-    calculator: Literal["none", "scientific", "graphing"] = "none"
+    calculator: Literal["none", "scientific", "graphing", "desmos"] = "none"
     sections: list[dict[str, object]] = Field(default_factory=list)
     scaling: dict[str, int] | None = None
 
@@ -215,13 +215,15 @@ class CodeBlock(_Loose):
 
     id: str = ""
     type: Literal["code"] = "code"
-    language: Literal["python", "javascript", "sql"] = "python"
+    runtime: str = "python"
     instructions: str = ""
     starter: str = ""
     solution: str = ""
     tests: list[dict[str, object]] = Field(default_factory=list)
     time_limit_ms: int = 5000
     graded: bool = False
+    languages: list[str] = Field(default_factory=list)
+    variants: dict[str, dict[str, object]] = Field(default_factory=dict)
 
 
 class HtmlBlock(_Loose):

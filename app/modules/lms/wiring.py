@@ -9,12 +9,27 @@ from uuid import UUID
 from app.modules.ai.domain.requests import AiRequestSpec
 from app.modules.lms.application.badges import BadgeService
 from app.modules.lms.application.engagement.service import EngagementService
+from app.modules.lms.application.exam_templates import (
+    ExamFrameLinks,
+    ExamFrames,
+    ExamTemplateService,
+    RenderExamQuestion,
+)
 from app.modules.lms.application.h5p_links import H5PLinks
 from app.modules.lms.application.html_widget_links import HtmlWidgetLinks
 from app.modules.lms.application.learning.audience import StudentGroupLookup
+from app.modules.lms.application.media_urls import MediaUrls, configure_media_urls
 from app.modules.lms.application.public_course_ops import LmsCourseOpsImpl
+from app.modules.lms.application.runtime_assets import RuntimeAssetService
+from app.modules.lms.infrastructure.exam_template_store import SqlExamTemplateStore
 from app.modules.lms.infrastructure.learning.uow import SqlLearningUnitOfWork
+from app.modules.lms.infrastructure.runtime_archive import unpack
+from app.modules.lms.infrastructure.runtime_asset_repository import (
+    SqlRuntimeAssetRepository,
+)
+from app.modules.lms.infrastructure.runtime_fetch import SafeRuntimeFetcher
 from app.modules.lms.ports.h5p_store import H5PObjectStore
+from app.modules.lms.ports.runtime_assets import RuntimeObjectStore
 from app.modules.lms.wiring_authoring import AuthoringServices, build_authoring
 from app.modules.lms.wiring_cartridge import CartridgeServices, build_cartridge
 from app.modules.lms.wiring_engagement import build_engagement
@@ -38,6 +53,9 @@ class LmsModule:
     course_ops: LmsCourseOpsImpl
     engagement: EngagementService
     badges: BadgeService
+    runtime_assets: RuntimeAssetService | None = None
+    exam_templates: ExamTemplateService | None = None
+    exam_render: RenderExamQuestion | None = None
 
 
 def h5p_signing_key(deps: ModuleDeps, label: bytes = b"ihsp-lms-h5p-links") -> bytes:
@@ -57,6 +75,7 @@ def build(
     h5p_store: H5PObjectStore | None = None,
     groups: GroupDirectory | None = None,
     students: ScheduleQueries | None = None,
+    runtime_store: RuntimeObjectStore | None = None,
 ) -> LmsModule:
     """Build authoring first; learning freezes step previews through authoring.
 
@@ -64,9 +83,20 @@ def build(
     packages are kept in process memory (tests). ``students`` resolves the group
     of a student for the audience rules; without it group rules match nobody.
     """
+    configure_media_urls(
+        MediaUrls(deps.settings.urls.api, h5p_signing_key(deps, b"ihsp-lms-media-urls"))
+    )
     links = H5PLinks(h5p_signing_key(deps), deps.clock, h5p_store)
     widget_links = HtmlWidgetLinks(
         h5p_signing_key(deps, b"ihsp-lms-html-widget-links"), deps.clock, h5p_store
+    )
+    exam_templates = ExamTemplateService(
+        SqlExamTemplateStore(deps.sessionmaker),
+        lms_origin=deps.settings.urls.lms,
+        admin_origin=deps.settings.urls.admin,
+    )
+    exam_links = ExamFrameLinks(
+        h5p_signing_key(deps, b"ihsp-lms-exam-frames"), deps.clock
     )
     authoring = build_authoring(
         deps,
@@ -75,8 +105,21 @@ def build(
         h5p_links=links,
         widget_links=widget_links,
         groups=groups,
+        exam_params=exam_templates.check_blocks,
     )
     student_group = _student_group(students) if students is not None else None
+    runtime_assets = (
+        RuntimeAssetService(
+            SqlRuntimeAssetRepository(deps.sessionmaker),
+            runtime_store,
+            SafeRuntimeFetcher(),
+            unpack,
+            deps.clock,
+            deps.kicker,
+        )
+        if runtime_store is not None
+        else None
+    )
     engagement = build_engagement(deps, identity=identity, student_group=student_group)
     learning = build_learning(
         deps,
@@ -87,6 +130,8 @@ def build(
         widget_links=widget_links,
         student_group=student_group,
         step_lock=engagement.require_unlocked,
+        runtime_assets=runtime_assets,
+        exam_frames=ExamFrames(exam_templates, exam_links),
     )
     cartridge = build_cartridge(deps, identity=identity, files=files)
     course_ops = LmsCourseOpsImpl(
@@ -99,6 +144,7 @@ def build(
         restore_version=authoring.restore_version,
         get_course_settings=authoring.get_course_settings,
         update_course_settings=authoring.update_course_settings,
+        update_course_details=authoring.update_course_details,
         list_course_staff=authoring.list_course_staff,
         add_course_staff=authoring.add_course_staff,
         remove_course_staff=authoring.remove_course_staff,
@@ -114,6 +160,9 @@ def build(
         course_ops=course_ops,
         engagement=engagement,
         badges=BadgeService(_learning_uow(deps), files, deps.clock),
+        runtime_assets=runtime_assets,
+        exam_templates=exam_templates,
+        exam_render=RenderExamQuestion(_learning_uow(deps), exam_templates, exam_links),
     )
 
 

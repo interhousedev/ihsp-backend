@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 from uuid import UUID
 
@@ -31,6 +31,7 @@ from app.modules.admission.domain.project_ideas import (
     ProjectIdea,
     ProjectRun,
     clean_brief,
+    suggest_students,
 )
 from app.modules.admission.infrastructure.ai.prompts import project_ideas as prompt
 from app.modules.admission.ports.ai import PromptSource, QuotaOf, StructuredAi
@@ -41,6 +42,7 @@ from app.shared.ai_tasks import AiTask
 from app.shared.brand import with_brand
 from app.shared.clock import Clock
 from app.shared.contracts.ai import AiInvalidOutputError
+from app.shared.contracts.profile_privacy import StudentDiscovery
 from app.shared.contracts.web_search import SearchCall, WebSearchGateway
 from app.shared.ids import new_id
 from app.shared.rate_limit import RateLimiter
@@ -177,6 +179,9 @@ def search_queries(brief: Brief) -> list[str]:
     ]
 
 
+ReasonOf = Callable[[str, str], str]
+"""`(locale, terms)` to the sentence that says why a student is suggested."""
+
 ContextOf = Callable[[AdmissionContext], Awaitable[list[str]]]
 _ITEMS_SHOWN: Final = 8
 
@@ -240,6 +245,8 @@ class ProjectIdeaService:
         web_search: WebSearchGateway | None = None,
         profile_of: Any = None,
         context_of: ContextOf | None = None,
+        discovery: StudentDiscovery | None = None,
+        reason_of: ReasonOf | None = None,
     ) -> None:
         """Keep the collaborators and the reader of the soft weekly limit."""
         self._runs = runs
@@ -253,6 +260,37 @@ class ProjectIdeaService:
         self._search = web_search
         self._profile_of = profile_of
         self._context_of = context_of
+        self._discovery = discovery
+        self._reason_of = reason_of
+
+    async def _with_students(
+        self, ctx: AdmissionContext, run: ProjectRun, locale: str
+    ) -> ProjectRun:
+        """Attach the discoverable students who fit each idea (never the viewer)."""
+        if self._discovery is None or not run.projects:
+            return run
+        found = await self._discovery.candidates(ctx.user_id)
+        return replace(
+            run,
+            projects=tuple(
+                replace(
+                    p,
+                    suggested_students=suggest_students(
+                        p.title,
+                        p.summary,
+                        found,
+                        ctx.user_id,
+                        lambda terms: self._reason(locale, terms),
+                    ),
+                )
+                for p in run.projects
+            ),
+        )
+
+    def _reason(self, locale: str, terms: Sequence[str]) -> str:
+        """Why a student is suggested, in the locale; the terms when no text exists."""
+        joined = ", ".join(terms)
+        return self._reason_of(locale, joined) if self._reason_of else joined
 
     async def _owner(self, ctx: AdmissionContext) -> None:
         res = await self._access.resolve(ctx, ctx.user_id)
@@ -300,7 +338,7 @@ class ProjectIdeaService:
             created_at=self._clock.now(),
         )
         await self._runs.add(run, keep=HISTORY_KEEP)
-        return run
+        return await self._with_students(ctx, run, locale)
 
     async def _web(self, brief: Brief, locale: str) -> tuple[list[str], set[str]]:
         """Search pages for analogs; a failed or missing search only means fewer."""
@@ -328,21 +366,24 @@ class ProjectIdeaService:
                     lines.append(f"[source {hit.url}] {hit.title}. {hit.snippet}"[:700])
         return lines, known
 
-    async def overview(self, ctx: AdmissionContext) -> RunOverview:
+    async def overview(self, ctx: AdmissionContext, locale: str = "en") -> RunOverview:
         """The newest run and the kept history of the student."""
         await self._owner(ctx)
         runs: Sequence[ProjectRun] = await self._runs.history(
             ctx.user_id, limit=HISTORY_KEEP
         )
+        latest = await self._with_students(ctx, runs[0], locale) if runs else None
         return RunOverview(
-            latest=runs[0] if runs else None,
+            latest=latest,
             history=[RunSummary(r.id, r.created_at, len(r.projects)) for r in runs],
         )
 
-    async def get(self, ctx: AdmissionContext, run_id: UUID) -> ProjectRun:
+    async def get(
+        self, ctx: AdmissionContext, run_id: UUID, locale: str = "en"
+    ) -> ProjectRun:
         """One of the student's own runs; anything else is not found."""
         await self._owner(ctx)
         run = await self._runs.get(ctx.user_id, run_id)
         if run is None:
             raise AdmissionNotFoundError()
-        return run
+        return await self._with_students(ctx, run, locale)

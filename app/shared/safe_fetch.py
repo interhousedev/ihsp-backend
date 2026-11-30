@@ -17,7 +17,7 @@ addresses).
 import asyncio
 import ipaddress
 import socket
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urljoin, urlsplit
@@ -160,18 +160,25 @@ class SafeFetcher:
         """Validate a URL against the policy without touching the network."""
         return check_url(url, self._policy, self._unsafe)
 
-    async def fetch(self, url: str) -> FetchedBody:
-        """Download the body; every hop is checked again, one deadline for all."""
+    async def fetch(
+        self, url: str, *, headers: Mapping[str, str] | None = None
+    ) -> FetchedBody:
+        """Download the body; every hop is checked again, one deadline for all.
+
+        `headers` (an API token, say) go with the first request only; a redirect
+        never carries them.
+        """
         try:
             async with asyncio.timeout(self._policy.total_timeout):
-                return await self._follow(url)
+                return await self._follow(url, headers or {})
         except TimeoutError as exc:
             raise self._failed("timeout") from exc
 
-    async def _follow(self, url: str) -> FetchedBody:
+    async def _follow(self, url: str, headers: Mapping[str, str]) -> FetchedBody:
         policy = self._policy
         current = url
         origin_host: str | None = None
+        extra: Mapping[str, str] = headers
         for _ in range(policy.max_redirects + 1):
             target = check_url(current, policy, self._unsafe)
             if origin_host is None:
@@ -179,9 +186,10 @@ class SafeFetcher:
             elif policy.redirect_policy == "same_host" and target.host != origin_host:
                 raise self._unsafe("redirect leaves the host")
             address = await self._public_address(target.host)
-            outcome = await self._get_once(target, address)
+            outcome = await self._get_once(target, address, extra)
             if isinstance(outcome, FetchedBody):
                 return outcome
+            extra = {}
             current = urljoin(
                 f"{target.scheme}://{target.host}:{target.port}{target.path}", outcome
             )
@@ -196,7 +204,9 @@ class SafeFetcher:
             raise self._unsafe("host resolves to a non-public address")
         return addresses[0]
 
-    async def _get_once(self, target: CheckedUrl, address: str) -> FetchedBody | str:
+    async def _get_once(
+        self, target: CheckedUrl, address: str, extra: Mapping[str, str]
+    ) -> FetchedBody | str:
         """Return the body, or the Location of a redirect."""
         policy = self._policy
         ip_host = f"[{address}]" if ":" in address else address
@@ -207,7 +217,7 @@ class SafeFetcher:
         request = httpx.Request(
             "GET",
             f"{target.scheme}://{ip_host}:{target.port}{target.path}",
-            headers={"Host": host_header, "Accept": policy.accept},
+            headers={**extra, "Host": host_header, "Accept": policy.accept},
             extensions={"sni_hostname": target.host},
         )
         timeout = httpx.Timeout(policy.total_timeout, connect=policy.connect_timeout)

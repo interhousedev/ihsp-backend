@@ -122,7 +122,7 @@ async def test_restoring_a_checkpoint_puts_its_content_into_the_draft(
         owner, step.step_id, checkpoint.id
     )
 
-    assert restored.content.blocks[0].markdown == "good"
+    assert restored.content.blocks[0].html == "good"
     assert restored.lock_version == step.lock_version + 1
     assert restored.updated_by is not None and restored.updated_by.id == owner.user_id
 

@@ -31,6 +31,7 @@ from app.modules.lms.domain.step_content import (
     TextBlock,
     VideoBlock,
 )
+from app.shared.rich_text import html_to_text
 
 BLOCK_SEPARATOR = "\n\n"
 # A link to a library book or material (`/item?id=<uuid>` or `/read?id=<uuid>`).
@@ -88,7 +89,7 @@ def export_text(
 def _piece(block: object, with_answers: bool) -> str:
     """Return the text of one block, or '' for blocks that are not exported."""
     if isinstance(block, TextBlock):
-        return block.markdown.strip()
+        return html_to_text(block.html)
     if isinstance(block, FlashcardsBlock):
         return _cards_text(block)
     if isinstance(block, TestBlock):
@@ -131,20 +132,45 @@ def _exam_text(block: ExamBlock, with_answers: bool) -> str:
 
 
 def _code_text(block: CodeBlock, with_answers: bool) -> str:
-    """Instructions, starter code and visible tests; the rest only for authors."""
-    parts = [f"Code exercise ({block.language})."]
+    """Instructions, then per language the starter code and visible tests.
+
+    Solutions and hidden tests appear only for authors.
+    """
+    languages = block.allowed_languages()
+    parts = [f"Code exercise ({', '.join(languages)})."]
     if block.instructions.strip():
         parts.append(block.instructions.strip())
-    if block.starter.strip():
-        parts.append(f"Starter code:\n{block.starter.strip()}")
-    for test in block.tests:
-        if test.hidden and not with_answers:
-            parts.append(f"Test {_one_line(test.name)}: hidden")
-        else:
-            parts.append(f"Test {_one_line(test.name)}:\n{test.code.strip()}")
-    if with_answers and block.solution.strip():
-        parts.append(f"Solution:\n{block.solution.strip()}")
+    for language in languages:
+        several = len(languages) > 1
+        parts.extend(_code_language_parts(block, language, several, with_answers))
     return BLOCK_SEPARATOR.join(parts)
+
+
+def _code_language_parts(
+    block: CodeBlock, language: str, several: bool, with_answers: bool
+) -> list[str]:
+    """The starter, tests and (for authors) solution paragraphs of one language."""
+    variant = block.variants.get(language)
+    is_default = language == block.runtime
+    solution = block.solution
+    if variant is not None and (variant.solution or not is_default):
+        solution = variant.solution
+    elif not is_default:
+        solution = ""
+    label = f" ({language})" if several else ""
+    starter = block.starter_for(language)
+    parts: list[str] = []
+    if starter.strip():
+        parts.append(f"Starter code{label}:\n{starter.strip()}")
+    for test in block.tests_for(language):
+        name = _one_line(test.name)
+        if test.hidden and not with_answers:
+            parts.append(f"Test{label} {name}: hidden")
+        else:
+            parts.append(f"Test{label} {name}:\n{test.code.strip()}")
+    if with_answers and solution.strip():
+        parts.append(f"Solution{label}:\n{solution.strip()}")
+    return parts
 
 
 def _one_line(text: str) -> str:

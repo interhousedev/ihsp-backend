@@ -4,7 +4,7 @@ The browser is sent to the static login app only when a form is really needed.
 """
 
 from datetime import timedelta
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 from app.modules.identity.application.request_context import RequestContext
 from app.modules.identity.application.start_login_session import (
@@ -75,6 +75,37 @@ async def test_login_challenge_is_url_encoded_on_the_way_to_the_form(
     target = await auth_world.auth.route_login_request.execute(challenge)
 
     assert parse_qs(urlparse(target).query)["login_challenge"] == [challenge]
+
+
+def _authorize(return_to: str | None) -> str:
+    query = "client_id=lms&state=abcdefgh"
+    if return_to is not None:
+        query += "&return_to=" + quote(return_to, safe="")
+    return f"http://hydra/oauth2/auth?{query}"
+
+
+@pytest.mark.parametrize(
+    ("return_to", "forwarded"),
+    [
+        ("http://localhost:3005/course/algebra/", True),
+        ("https://evil.example/course/algebra/", False),
+        ("http://localhost:3005/admin/", False),
+        ("http://localhost:3005/coursework/", False),
+        ("javascript:alert(1)", False),
+        (None, False),
+    ],
+)
+async def test_the_login_form_gets_a_return_to_only_for_an_lms_course_page(
+    auth_world: World, return_to: str | None, forwarded: bool
+) -> None:
+    auth_world.hydra.add_login(
+        "lc-1", client_id="lms", request_url=_authorize(return_to)
+    )
+
+    target = await auth_world.auth.route_login_request.execute("lc-1")
+
+    query = parse_qs(urlparse(target).query)
+    assert query.get("return_to") == ([return_to] if forwarded else None)
 
 
 async def test_a_stale_hydra_session_restarts_the_flow_with_prompt_login(

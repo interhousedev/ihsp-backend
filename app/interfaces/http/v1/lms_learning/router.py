@@ -1,5 +1,14 @@
 """Routes of the LMS learning side (catalog, enrollment, attempts, review)."""
 
+from app.interfaces.http.v1.lms_learning.handlers.code_draft import (
+    get_code_draft,
+    put_code_draft,
+)
+from app.interfaces.http.v1.lms_learning.handlers.course_media import (
+    get_badge_image,
+    get_course_banner,
+    get_course_cover,
+)
 from app.interfaces.http.v1.lms_learning.handlers.enroll import enroll
 from app.interfaces.http.v1.lms_learning.handlers.exam import (
     get_exam_session,
@@ -16,6 +25,10 @@ from app.interfaces.http.v1.lms_learning.handlers.get_step import get_step
 from app.interfaces.http.v1.lms_learning.handlers.get_video_stream import (
     get_video_captions,
     get_video_stream,
+)
+from app.interfaces.http.v1.lms_learning.handlers.grade_code import (
+    GRADE_RESPONSES,
+    grade_code,
 )
 from app.interfaces.http.v1.lms_learning.handlers.h5p import (
     answer_interaction,
@@ -47,12 +60,17 @@ from app.interfaces.http.v1.lms_learning.handlers.review_card import review_card
 from app.interfaces.http.v1.lms_learning.handlers.save_answers import save_answers
 from app.interfaces.http.v1.lms_learning.handlers.start_attempt import start_attempt
 from app.interfaces.http.v1.lms_learning.handlers.submit_attempt import submit_attempt
+from app.interfaces.http.v1.lms_learning.handlers.video_position import (
+    get_video_position,
+    save_video_position,
+)
 from app.interfaces.http.v1.lms_learning.handlers.widget_result import (
     get_hidden_tests,
     record_widget_result,
 )
 
 from fastapi import APIRouter
+from fastapi.responses import RedirectResponse
 
 router = APIRouter(prefix="/v1/lms", tags=["lms"])
 
@@ -68,6 +86,27 @@ router.add_api_route("/courses", list_courses, methods=["GET"])
 router.add_api_route("/my-courses", list_my_courses, methods=["GET"])
 router.add_api_route("/courses/{slug}", get_course, methods=["GET"])
 router.add_api_route("/courses/{slug}/landing", get_course_landing, methods=["GET"])
+router.add_api_route(
+    "/courses/{course_id}/cover",
+    get_course_cover,
+    methods=["GET"],
+    status_code=302,
+    response_class=RedirectResponse,
+)
+router.add_api_route(
+    "/courses/{course_id}/banner",
+    get_course_banner,
+    methods=["GET"],
+    status_code=302,
+    response_class=RedirectResponse,
+)
+router.add_api_route(
+    "/badges/{badge_id}/image",
+    get_badge_image,
+    methods=["GET"],
+    status_code=302,
+    response_class=RedirectResponse,
+)
 router.add_api_route("/courses/{course_id}/enroll", enroll, methods=["POST"])
 router.add_api_route("/join", join, methods=["POST"])
 router.add_api_route("/courses/{course_id}/steps/{step_id}", get_step, methods=["GET"])
@@ -145,6 +184,16 @@ router.add_api_route(
     methods=["POST"],
 )
 router.add_api_route(
+    "/learning/steps/{step_id}/blocks/{block_id}/position",
+    get_video_position,
+    methods=["GET"],
+)
+router.add_api_route(
+    "/learning/steps/{step_id}/blocks/{block_id}/position",
+    save_video_position,
+    methods=["PUT"],
+)
+router.add_api_route(
     "/h5p/{token}/{path:path}",
     get_h5p_file,
     methods=["GET"],
@@ -155,4 +204,20 @@ router.add_api_route(
     get_html_widget_file,
     methods=["GET"],
     include_in_schema=False,
+)
+router.add_api_route(
+    "/learning/steps/{step_id}/blocks/{block_id}/draft",
+    get_code_draft,
+    methods=["GET"],
+)
+router.add_api_route(
+    "/learning/steps/{step_id}/blocks/{block_id}/draft",
+    put_code_draft,
+    methods=["PUT"],
+)
+router.add_api_route(
+    "/learning/steps/{step_id}/blocks/{block_id}/grade",
+    grade_code,
+    methods=["POST"],
+    responses=GRADE_RESPONSES,
 )

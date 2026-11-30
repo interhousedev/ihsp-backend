@@ -84,7 +84,7 @@ async def test_a_guest_reads_a_published_course_and_its_lessons(
         None,
     ]
     assert lesson.status_code == 200
-    assert lesson.json()["blocks"][0]["markdown"] == "Read this."
+    assert lesson.json()["blocks"][0]["html"] == "Read this."
     assert test.status_code == 200
     quiz_block = test.json()["blocks"][0]
     assert quiz_block["best"] is None and quiz_block["open_attempt_id"] is None

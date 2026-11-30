@@ -205,10 +205,10 @@ def test_labels_html_and_h2_headings_are_cleaned_out_of_the_markdown() -> None:
 
     result = run(document(text(dirty)))
 
-    markdown = result.content["blocks"][0]["markdown"]
-    assert "S1:P" not in markdown and "<b>" not in markdown
-    assert markdown.startswith("### Goal")
-    assert "## Goal" not in markdown.replace("### Goal", "")
+    html = result.content["blocks"][0]["html"]
+    assert "S1:P" not in html and "<b>" not in html
+    assert html.startswith("<h3>Goal</h3>")
+    assert "<h2>" not in html
 
 
 def test_the_title_is_cleaned_and_falls_back_to_the_topic() -> None:

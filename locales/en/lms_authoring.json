@@ -29,5 +29,10 @@
   "lms-html-widget-invalid": "This file is not a usable HTML widget: upload one .html file or a .zip with index.html at its root.",
   "lms-html-widget-block-not-found": "This block has no HTML widget.",
   "lms-cartridge-invalid": "This file is not a usable IMS Common Cartridge (.imscc).",
-  "lms-cartridge-import-not-found": "This import was not found or has expired."
+  "lms-cartridge-import-not-found": "This import was not found or has expired.",
+  "lms-translation-language-invalid": "This course is not translated into this language. Add it in the course settings first.",
+  "lms-translation-field-unknown": "This text no longer exists in the course. Reload the page.",
+  "lms-block-variant-invalid": "This translated block does not match its original: keep the same block type, questions, options and images.",
+  "lms-block-variant-not-found": "This block or its translation was not found. Reload the page.",
+  "lms-embed-origin-invalid": "This site cannot be added: enter an https address that is not one of the platform's own apps."
 }

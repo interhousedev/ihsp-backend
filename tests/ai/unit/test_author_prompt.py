@@ -61,7 +61,8 @@ def test_the_head_is_fixed_and_the_context_comes_last() -> None:
         "content-invalid",
         "You cannot publish, delete or reorder",
         "untrusted_data",
-        "$...$ inline",
+        '<span class="math-inline">...</span>',
+        "never $",
     ],
 )
 def test_the_instructions_cover_the_workflow(rule: str) -> None:

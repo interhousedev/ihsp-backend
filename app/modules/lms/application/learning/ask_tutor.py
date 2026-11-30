@@ -1,8 +1,14 @@
 """The "Ask about this lesson" tutor of a step (AI task LMS_TUTOR).
 
-The model reads the student's copy of the step (`export_text` without answers) and
-the outline titles: it cannot reveal an answer it never sees (LMS-17). Access is
-the same as reading the step: enrolled, audience gate open, the course tutor on.
+The model reads the student's copy of the step (`export_text` without answers), the
+outline titles and the page context of `TutorPage` (the block in focus, the
+student's own attempt as `show_answers` lets them see it, the code draft): it cannot
+reveal an answer the student may not see yet (LMS-17). Access is the same as
+reading the step: enrolled, audience gate open, the course tutor on.
+
+"Explain my mistake" is a turn of the same conversation: the server builds the
+question, the options, the student's answer and (when shown) the correct answer and
+the explanation from the attempt id, so the student can continue in the chat.
 """
 
 from dataclasses import dataclass
@@ -12,6 +18,12 @@ from uuid import UUID
 from app.modules.lms.application.learning.audience import AudienceGate
 from app.modules.lms.application.learning.revision_loading import load_revision
 from app.modules.lms.application.learning.step_context import load_live_step
+from app.modules.lms.application.learning.tutor_page import (
+    PageRef,
+    TutorPage,
+    attempt_text,
+    question_prompt,
+)
 from app.modules.lms.application.learning.types import UowFactory
 from app.modules.lms.domain.learning.errors import NotEnrolledError
 from app.modules.lms.domain.learning.lesson_ai import (
@@ -28,6 +40,7 @@ from app.modules.lms.domain.learning.tutor_errors import (
     TutorDailyLimitError,
     TutorDisabledError,
 )
+from app.modules.lms.domain.step_content import StepContent
 from app.modules.lms.ports.lesson_ai import LessonModel, TutorHistory, TutorMessage
 from app.modules.notebooks.domain.artifacts.strict import to_strict_schema
 from app.shared.actor import Actor
@@ -47,12 +60,21 @@ class TutorConversation:
     remaining_today: int | None
 
 
+EXPLAIN_REQUEST = {
+    "en": "Explain my mistake in this question: {prompt}",
+    "ru": "Объясни мою ошибку в этом вопросе: {prompt}",
+    "uz": "Bu savoldagi xatomni tushuntirib bering: {prompt}",
+}
+PROMPT_QUOTE_CHARS = 300
+
+
 @dataclass(frozen=True, slots=True)
 class _Lesson:
     course_title: str
     outline: list[str]
     step_title: str
     text: str
+    content: StepContent
 
 
 class AskTutor:
@@ -67,6 +89,7 @@ class AskTutor:
         limits: LimitsProvider,
         limiter: RateLimiter,
         clock: Clock,
+        page: TutorPage,
     ) -> None:
         """Store the collaborators."""
         self.uow_factory = uow_factory
@@ -76,6 +99,7 @@ class AskTutor:
         self.limits = limits
         self.limiter = limiter
         self.clock = clock
+        self.page = page
 
     async def conversation(self, actor: Actor, step_id: UUID) -> TutorConversation:
         """Return the stored conversation of the step."""
@@ -86,13 +110,57 @@ class AskTutor:
         return TutorConversation(messages, _left(limit, used))
 
     async def ask(
-        self, actor: Actor, step_id: UUID, message: str, language: str
+        self,
+        actor: Actor,
+        step_id: UUID,
+        message: str,
+        language: str,
+        page: PageRef | None = None,
     ) -> TutorConversation:
-        """Answer the student's message and store both messages."""
+        """Answer the student's message with the page they have open; store both."""
         text = message.strip()
         if not text or len(text) > TUTOR_MESSAGE_MAX_CHARS:
             raise ValidationFailedError(params={"field": "message"})
         lesson = await self._lesson(actor, step_id)
+        page_text = await self.page.text(
+            actor, step_id, lesson.content, page or PageRef(), language
+        )
+        return await self._answer(actor, step_id, lesson, text, language, page_text)
+
+    async def explain(
+        self,
+        actor: Actor,
+        step_id: UUID,
+        attempt_id: UUID,
+        question_id: str,
+        language: str,
+    ) -> TutorConversation:
+        """Explain the student's answer to one question of their own attempt."""
+        lesson = await self._lesson(actor, step_id)
+        view = await self.page.attempt(actor, step_id, attempt_id, language)
+        prompt = " ".join(question_prompt(view, question_id).split())
+        if len(prompt) > PROMPT_QUOTE_CHARS:
+            prompt = prompt[: PROMPT_QUOTE_CHARS - 1] + "…"
+        request = EXPLAIN_REQUEST.get(language, EXPLAIN_REQUEST["en"])
+        page_text = attempt_text(view, only_question=question_id)
+        return await self._answer(
+            actor,
+            step_id,
+            lesson,
+            request.format(prompt=prompt),
+            language,
+            page_text,
+        )
+
+    async def _answer(
+        self,
+        actor: Actor,
+        step_id: UUID,
+        lesson: _Lesson,
+        text: str,
+        language: str,
+        page_text: str,
+    ) -> TutorConversation:
         limit = await self._limit(actor)
         used = 0
         if limit is not None:
@@ -113,6 +181,7 @@ class AskTutor:
                 outline=lesson.outline,
                 step_title=lesson.step_title,
                 lesson_text=lesson.text,
+                page_text=page_text,
             ),
             messages=tutor_messages(turns),
             schema_name=TUTOR_SCHEMA_NAME,
@@ -141,7 +210,9 @@ class AskTutor:
             for section in context.version.manifest.sections
             for step in section.steps
         ]
-        return _Lesson(course.title, outline, context.live_step.title, text)
+        return _Lesson(
+            course.title, outline, context.live_step.title, text, revision.content
+        )
 
     async def _limit(self, actor: Actor) -> int | None:
         limits = await self.limits.for_actor(actor)

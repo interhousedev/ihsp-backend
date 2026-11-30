@@ -180,7 +180,7 @@ def lesson(**changes: Any) -> dict[str, Any]:
     base: dict[str, Any] = {
         "title": "Light [S1:P1]",
         "blocks": [
-            {"type": "text", "markdown": "## Intro [[S1:P1]]\n\nPlants <i>live</i>."},
+            {"type": "text", "html": "<h2>Intro [[S1:P1]]</h2><p>Plants live.</p>"},
             {
                 "type": "flashcards",
                 "cards": [{"front": "Q (S1:P1)", "back": "A"}],
@@ -204,12 +204,12 @@ def lesson(**changes: Any) -> dict[str, Any]:
 
 
 def test_a_lesson_becomes_step_content_without_labels() -> None:
-    """LMS-AI-STUDIO: markdown cleaned, ids empty, blocks in order."""
+    """LMS-AI-STUDIO: html cleaned, ids empty, blocks in order."""
     content = draft_to_content(draft_of(lesson()))
 
     assert content["title"] == "Light"
     assert [b["type"] for b in content["blocks"]] == ["text", "flashcards", "test"]
-    assert content["blocks"][0]["markdown"] == "### Intro\n\nPlants live."
+    assert content["blocks"][0]["html"] == "<h2>Intro</h2><p>Plants live.</p>"
     assert content["blocks"][1]["cards"][0]["front"] == "Q"
     assert content["blocks"][2]["questions"][0]["options"][0]["correct"] is True
     assert all(block["id"] == "" for block in content["blocks"])
@@ -218,17 +218,17 @@ def test_a_lesson_becomes_step_content_without_labels() -> None:
 def test_an_edited_lesson_is_cleaned_again() -> None:
     """LMS-AI-STUDIO: whatever the author typed is cleaned like the model's text."""
     draft = StepDraftInput(
-        title="T", blocks=[TextBlockInput(markdown="# Heading S1:P3\n\ntext")]
+        title="T", blocks=[TextBlockInput(html="<h2>Heading S1:P3</h2><p>text</p>")]
     )
 
     content = draft_to_content(draft)
 
-    assert content["blocks"][0]["markdown"] == "### Heading\n\ntext"
+    assert content["blocks"][0]["html"] == "<h2>Heading</h2><p>text</p>"
 
 
 def test_a_text_block_that_is_only_a_label_is_refused() -> None:
     """LMS-AI-STUDIO: an empty block would be rejected by the LMS later."""
-    draft = StepDraftInput(title="T", blocks=[TextBlockInput(markdown="[S1:P1]")])
+    draft = StepDraftInput(title="T", blocks=[TextBlockInput(html="<p>[S1:P1]</p>")])
 
     with pytest.raises(BlockInputError, match="no text"):
         draft_to_content(draft)

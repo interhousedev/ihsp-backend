@@ -1,9 +1,11 @@
 """LMS Course tool `list_block_types`."""
 
-from typing import Any
+from typing import Any, get_args
 
 from app.interfaces.mcp.toolkit import ToolKit
-from app.shared.contracts.lms_blocks import AUTHOR_BLOCK_MODELS
+from app.modules.lms.domain.embed_providers import PROVIDERS
+from app.modules.lms.domain.runtimes import RUNTIMES
+from app.shared.contracts.lms_blocks import AUTHOR_BLOCK_MODELS, ValidateFormat
 from app.shared.lms_scopes import COURSES_READ
 
 from pydantic import BaseModel
@@ -43,6 +45,52 @@ def describe_block_type(model: type[BaseModel]) -> dict[str, Any]:
     }
 
 
+def describe_runtimes() -> list[dict[str, Any]]:
+    """Return the code block runtimes: key, label, pilot and grading support."""
+    formats = list(get_args(ValidateFormat))
+    return [
+        {
+            "key": profile.id,
+            "label": profile.labels["en"],
+            "pilot": profile.pilot,
+            "isolated_grading": profile.isolated,
+            **({"validate_formats": formats} if profile.id == "validate" else {}),
+        }
+        for profile in RUNTIMES.values()
+    ]
+
+
+def describe_embed_providers() -> dict[str, Any]:
+    """Return the approved embed providers of the HTML block (source="embed")."""
+    providers: dict[str, dict[str, Any]] = {}
+    for provider in PROVIDERS:
+        entry = providers.setdefault(
+            provider.id,
+            {
+                "id": provider.id,
+                "label": provider.label,
+                "frame_origin": provider.frame_origin,
+                "hosts": set(),
+                "url_patterns": [],
+            },
+        )
+        entry["hosts"] |= provider.hosts
+        entry["url_patterns"].extend(provider.url_patterns)
+    return {
+        "providers": [
+            {**entry, "hosts": sorted(entry["hosts"])} for entry in providers.values()
+        ],
+        "note": (
+            "These providers are always approved; administrators may approve more "
+            "https sites (GET /v1/lms/embed-origins), and a text block may hold "
+            '<iframe src="https://...">. A frame of a site not approved is shown '
+            "as a link. A Scratch project embeds its player; the Scratch editor "
+            "refuses framing (X-Frame-Options), so it is a link: use the TurboWarp "
+            "editor (https://turbowarp.org/editor or /<id>/editor) to frame one."
+        ),
+    }
+
+
 def register(kit: ToolKit) -> None:
     """Register `list_block_types`."""
 
@@ -54,6 +102,15 @@ def register(kit: ToolKit) -> None:
         tells which block types exist (text, video, test, flash cards, H5P,
         interactive video, exam, code, HTML widget, AI review, and more), what
         fields each one takes, and what to prepare first (for example a file id).
-        Send the block as the `block` argument with its `type` set.
+        Send the block as the `block` argument with its `type` set. `runtimes`
+        lists the code block runtimes (pilot, server grading, validate formats);
+        `embed_providers` lists what an HTML embed block may frame. An uploaded
+        HTML widget (`html`, source=upload) and an H5P package (`h5p`, H5P
+        interactive videos included) need a package_id: upload the file with
+        upload_asset(kind='html_widget' or 'h5p') and add the `block` it returns.
         """
-        return {"block_types": [describe_block_type(m) for m in AUTHOR_BLOCK_MODELS]}
+        return {
+            "block_types": [describe_block_type(m) for m in AUTHOR_BLOCK_MODELS],
+            "runtimes": describe_runtimes(),
+            "embed_providers": describe_embed_providers(),
+        }

@@ -1,13 +1,14 @@
 """Project ideas ("What project can I make?") and the helpers a student may contact."""
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
 from app.shared.base_error import ValidationFailedError
+from app.shared.contracts.profile_privacy import DiscoverableStudent
 
 HelpTag = Literal[
     "website_tech",
@@ -90,6 +91,52 @@ class Analog:
     url: str | None
 
 
+SUGGESTED_MAX: Final = 5
+_REASON_TERMS: Final = 3
+_WORD = re.compile(r"[^\W_]{4,}")
+
+
+@dataclass(frozen=True, slots=True)
+class SuggestedStudent:
+    """A discoverable student whose interests overlap the idea."""
+
+    user_id: UUID
+    full_name: str
+    group_name: str | None
+    reason: str
+
+
+def _words(*texts: str) -> set[str]:
+    return {w for t in texts for w in _WORD.findall(t.casefold())}
+
+
+def suggest_students(
+    title: str,
+    summary: str,
+    candidates: Iterable[DiscoverableStudent],
+    viewer: UUID,
+    reason_of: Callable[[Sequence[str]], str],
+) -> tuple[SuggestedStudent, ...]:
+    """Up to `SUGGESTED_MAX` students by keyword overlap, best first.
+
+    Words of four letters or more are compared; the order is the number of shared
+    words (more first), then the name and the id, so it is stable.
+    """
+    idea = _words(title, summary)
+    found: list[tuple[int, DiscoverableStudent, tuple[str, ...]]] = []
+    for c in candidates:
+        if c.user_id == viewer:
+            continue
+        shared = sorted(idea & _words(c.interests, *c.certificates))
+        if shared:
+            found.append((len(shared), c, tuple(shared[:_REASON_TERMS])))
+    found.sort(key=lambda f: (-f[0], f[1].full_name.casefold(), str(f[1].user_id)))
+    return tuple(
+        SuggestedStudent(c.user_id, c.full_name, c.group_name, reason_of(terms))
+        for _, c, terms in found[:SUGGESTED_MAX]
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class ProjectIdea:
     """One suggested project."""
@@ -109,6 +156,8 @@ class ProjectIdea:
     why_you: str = ""
     """Why it fits this student, in words taken from the brief."""
     weeks: int | None = None
+    suggested_students: tuple[SuggestedStudent, ...] = ()
+    """Filled when a run is read; never stored."""
 
     @property
     def complete(self) -> bool:

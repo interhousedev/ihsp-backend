@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from app.modules.lms.application.engagement.level_access import AwardCoachXp
+from app.modules.lms.application.exam_templates import ExamFrames
 from app.modules.lms.application.h5p_links import H5PLinks
 from app.modules.lms.application.html_widget_links import HtmlWidgetLinks
 from app.modules.lms.application.learning.ai_review import AiReviews
@@ -29,6 +30,7 @@ from app.modules.lms.application.learning.coach_access import (
     LearningCoachGate,
     SolutionKeys,
 )
+from app.modules.lms.application.learning.code_drafts import CodeDrafts
 from app.modules.lms.application.learning.course_page import CoursePageBuilder
 from app.modules.lms.application.learning.enroll_in_course import EnrollInCourse
 from app.modules.lms.application.learning.exam_answers import SaveExamAnswers
@@ -37,6 +39,7 @@ from app.modules.lms.application.learning.exam_start import StartExamModule
 from app.modules.lms.application.learning.exam_submit import SubmitExamModule
 from app.modules.lms.application.learning.get_attempt import GetAttempt
 from app.modules.lms.application.learning.get_course_landing import GetCourseLanding
+from app.modules.lms.application.learning.get_course_media import GetCourseMedia
 from app.modules.lms.application.learning.get_course_page import GetCoursePage
 from app.modules.lms.application.learning.get_h5p_launch import GetH5PLaunch
 from app.modules.lms.application.learning.get_hidden_tests import GetHiddenTests
@@ -48,6 +51,7 @@ from app.modules.lms.application.learning.get_video_stream import (
     GetVideoCaptions,
     GetVideoStream,
 )
+from app.modules.lms.application.learning.grade_code import GradeCode, GradeSlots
 from app.modules.lms.application.learning.issue_media_grant import IssueMediaGrant
 from app.modules.lms.application.learning.join_course import JoinCourse
 from app.modules.lms.application.learning.learning_record import (
@@ -65,6 +69,7 @@ from app.modules.lms.application.learning.mark_step_viewed import MarkStepViewed
 from app.modules.lms.application.learning.next_card import NextCard
 from app.modules.lms.application.learning.override_score import OverrideScore
 from app.modules.lms.application.learning.public_courses import PublicCourses
+from app.modules.lms.application.learning.public_practice import PublicPractice
 from app.modules.lms.application.learning.read_step_for_mcp import LearnerCourseReader
 from app.modules.lms.application.learning.record_h5p_result import RecordH5PResult
 from app.modules.lms.application.learning.record_widget_result import (
@@ -78,20 +83,32 @@ from app.modules.lms.application.learning.source_reader import LmsSourceReaderIm
 from app.modules.lms.application.learning.start_attempt import StartAttempt
 from app.modules.lms.application.learning.step_completion import StepCompletion
 from app.modules.lms.application.learning.submit_attempt import SubmitAttempt
+from app.modules.lms.application.learning.translated import LearnerTranslations
+from app.modules.lms.application.learning.video_position import (
+    GetVideoPosition,
+    SaveVideoPosition,
+)
 from app.modules.lms.domain.learning.live import RenderCache
+from app.modules.lms.infrastructure.block_variant_store import SqlBlockVariantStore
 from app.modules.lms.infrastructure.coach_repository import (
     SqlCoachInsights,
     SqlSolutionKeyRepository,
     SqlTutorSessionRepository,
 )
 from app.modules.lms.infrastructure.learning.ai_review_store import SqlAiReviewStore
+from app.modules.lms.infrastructure.learning.code_draft_store import SqlCodeDraftStore
+from app.modules.lms.infrastructure.learning.code_sandbox import WasmtimeSandbox
 from app.modules.lms.infrastructure.learning.daily_counters import RedisDailyCounters
 from app.modules.lms.infrastructure.learning.engagement_uow import (
     SqlEngagementUnitOfWork,
 )
 from app.modules.lms.infrastructure.learning.uow import SqlLearningUnitOfWork
+from app.modules.lms.infrastructure.translation_store import (
+    SqlContentTranslationStore,
+)
 from app.modules.lms.ports.learning.unit_of_work import LearningUnitOfWork
 from app.modules.lms.ports.preview_revisions import PreviewRevisions
+from app.modules.lms.ports.runtime_assets import RuntimeAssetReader
 from app.modules.lms.wiring_badges import (
     BadgeAuthoringServices,
     build_badge_authoring,
@@ -119,11 +136,14 @@ class LearningServices:
     record_h5p_result: RecordH5PResult
     record_widget_result: RecordWidgetResult
     get_hidden_tests: GetHiddenTests
+    grade_code: GradeCode
     exam_get: GetExamSession
     exam_start: StartExamModule
     exam_answers: SaveExamAnswers
     exam_submit: SubmitExamModule
     answer_interaction: AnswerInteraction
+    get_video_position: GetVideoPosition
+    save_video_position: SaveVideoPosition
     h5p_links: H5PLinks
     html_widget_links: HtmlWidgetLinks
     mark_step_viewed: MarkStepViewed
@@ -138,11 +158,13 @@ class LearningServices:
     source_reader: LmsSourceReaderImpl
     list_broadcast_audience: ListBroadcastAudience
     get_course_landing: GetCourseLanding
+    get_course_media: GetCourseMedia
     issue_media_grant: IssueMediaGrant
     redeem_media_grant: RedeemMediaGrant
     revoke_media_grants: RevokeMediaGrants
     learner_course_reader: LearnerCourseReader
     public_courses: PublicCourses
+    public_practice: PublicPractice
     ai_review: AiReviews | None
     open_coach: OpenCoach
     coach_reply: CoachReply
@@ -153,6 +175,7 @@ class LearningServices:
     levels: LevelServices
     badge_authoring: BadgeAuthoringServices
     learning_record: LearningRecordQueries
+    code_drafts: CodeDrafts
 
 
 def build_learning(
@@ -165,6 +188,8 @@ def build_learning(
     widget_links: HtmlWidgetLinks | None = None,
     student_group: StudentGroupLookup | None = None,
     step_lock: StepLock | None = None,
+    runtime_assets: RuntimeAssetReader | None = None,
+    exam_frames: ExamFrames | None = None,
 ) -> LearningServices:
     """Build the learning use cases.
 
@@ -182,6 +207,10 @@ def build_learning(
         )
 
     clock = deps.clock
+    translations = LearnerTranslations(
+        SqlContentTranslationStore(deps.sessionmaker),
+        SqlBlockVariantStore(deps.sessionmaker),
+    )
     cache = RenderCache()
     counters = RedisDailyCounters(deps.redis)
     gate = AudienceGate(identity, student_group)
@@ -189,6 +218,11 @@ def build_learning(
     completion = StepCompletion(cache, gate)
     finisher = AttemptFinisher(completion)
     pages = CoursePageBuilder(identity, clock, cache, gate)
+    grading = deps.settings.lms
+    sandbox = WasmtimeSandbox(
+        runtime_assets, concurrency=grading.code_grade_concurrency
+    )
+    slots = GradeSlots(grading.code_grade_concurrency, grading.code_grade_queue_seconds)
     links = h5p_links or H5PLinks(b"lms-h5p-test-key", clock, None)
     widgets = widget_links or HtmlWidgetLinks(b"lms-widget-test-key", clock, None)
     video_stream = GetVideoStream(uow_factory, cache, files, gate)
@@ -212,45 +246,64 @@ def build_learning(
     return LearningServices(
         list_catalog=ListCatalog(uow_factory, gate),
         list_my_courses=ListMyCourses(uow_factory, clock, gate),
-        get_course_page=GetCoursePage(uow_factory, pages),
+        get_course_page=GetCoursePage(uow_factory, pages, translations),
         enroll_in_course=EnrollInCourse(uow_factory, pages, deps.kicker),
         join_course=JoinCourse(uow_factory, pages, deps.rate_limiter, deps.kicker),
-        get_step_view=GetStepView(uow_factory, clock, cache, finisher, counters, gate),
+        get_step_view=GetStepView(
+            uow_factory, clock, cache, finisher, counters, gate, translations, files
+        ),
         get_video_stream=video_stream,
         get_video_captions=GetVideoCaptions(video_stream),
         get_h5p_launch=GetH5PLaunch(uow_factory, cache, links, gate),
         get_html_widget_launch=GetHtmlWidgetLaunch(uow_factory, cache, widgets, gate),
-        exam_get=GetExamSession(uow_factory, clock, completion, gate),
-        exam_start=StartExamModule(uow_factory, clock, completion, gate),
-        exam_answers=SaveExamAnswers(uow_factory, clock, completion, gate),
-        exam_submit=SubmitExamModule(uow_factory, clock, completion, gate),
+        exam_get=GetExamSession(uow_factory, clock, completion, gate, exam_frames),
+        exam_start=StartExamModule(uow_factory, clock, completion, gate, exam_frames),
+        exam_answers=SaveExamAnswers(uow_factory, clock, completion, gate, exam_frames),
+        exam_submit=SubmitExamModule(uow_factory, clock, completion, gate, exam_frames),
         record_h5p_result=RecordH5PResult(uow_factory, clock, completion, gate),
         record_widget_result=RecordWidgetResult(uow_factory, clock, completion, gate),
         get_hidden_tests=GetHiddenTests(uow_factory, gate),
+        grade_code=GradeCode(
+            uow_factory,
+            gate,
+            sandbox,
+            slots,
+            RecordWidgetResult(uow_factory, clock, completion, gate),
+        ),
         answer_interaction=AnswerInteraction(uow_factory, clock, completion, gate),
+        get_video_position=GetVideoPosition(uow_factory, gate),
+        save_video_position=SaveVideoPosition(uow_factory, clock, gate),
         h5p_links=links,
         html_widget_links=widgets,
         mark_step_viewed=MarkStepViewed(uow_factory, clock, cache, gate),
         start_attempt=StartAttempt(
-            uow_factory, clock, finisher, preview_revisions, gate
+            uow_factory, clock, finisher, preview_revisions, gate, translations
         ),
-        save_answers=SaveAnswers(uow_factory, clock, finisher),
-        submit_attempt=SubmitAttempt(uow_factory, clock, finisher),
+        save_answers=SaveAnswers(uow_factory, clock, finisher, translations),
+        submit_attempt=SubmitAttempt(uow_factory, clock, finisher, translations),
         next_card=NextCard(uow_factory, clock, counters, gate),
         review_card=ReviewCard(uow_factory, clock, counters, gate),
         list_course_students=ListCourseStudents(uow_factory, clock, identity, gate),
-        get_attempt=GetAttempt(uow_factory, clock, identity, finisher),
+        get_attempt=GetAttempt(uow_factory, clock, identity, finisher, translations),
         override_score=OverrideScore(uow_factory, clock, identity, completion),
         source_reader=LmsSourceReaderImpl(uow_factory, gate),
         list_broadcast_audience=ListBroadcastAudience(uow_factory),
-        get_course_landing=GetCourseLanding(uow_factory, identity, clock, gate),
+        get_course_landing=GetCourseLanding(
+            uow_factory, identity, clock, gate, translations
+        ),
+        get_course_media=GetCourseMedia(uow_factory, files),
         issue_media_grant=IssueMediaGrant(uow_factory, clock, cache, gate),
         redeem_media_grant=RedeemMediaGrant(
             uow_factory, clock, cache, identity, files, deps.rate_limiter, gate
         ),
         revoke_media_grants=RevokeMediaGrants(uow_factory, clock),
         learner_course_reader=LearnerCourseReader(uow_factory, cache, gate),
-        public_courses=PublicCourses(uow_factory, pages, cache, clock),
+        public_courses=PublicCourses(
+            uow_factory, pages, cache, clock, translations, files
+        ),
+        public_practice=PublicPractice(
+            uow_factory, gate, clock, sandbox, slots, translations
+        ),
         ai_review=(
             AiReviews(
                 uow_factory=uow_factory,
@@ -261,6 +314,7 @@ def build_learning(
                 source_reader=LmsSourceReaderImpl(uow_factory, gate),
                 model=None,
                 web=None,
+                sources=None,
                 limits=deps.effective_limits,
                 rate_limiter=deps.rate_limiter,
                 completion=completion,
@@ -287,4 +341,5 @@ def build_learning(
             uow_factory, SqlCoachInsights(deps.sessionmaker)
         ),
         levels=levels,
+        code_drafts=CodeDrafts(uow_factory, SqlCodeDraftStore(deps.sessionmaker), gate),
     )

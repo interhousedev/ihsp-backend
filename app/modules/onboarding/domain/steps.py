@@ -39,6 +39,7 @@ class Progress:
     created_at: datetime
     certificates_prompt_done_at: datetime | None = None
     completed_at: datetime | None = None
+    welcome_completed_at: datetime | None = None
 
 
 NOTHING = Onboarding(required=False, steps=())

@@ -58,6 +58,8 @@ class Course:
     publish_state: str = "draft"
     link_report: dict[str, Any] | None = None
     tutor_enabled: bool = True
+    # Languages the content is translated into besides `language` (lms_0019).
+    languages: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)

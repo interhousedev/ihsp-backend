@@ -1,0 +1,6 @@
+{
+  "lms-runtime-asset-not-found": "Runtime version or file not found.",
+  "lms-runtime-asset-invalid": "Check the runtime, version, https URL and entry file.",
+  "lms-runtime-asset-not-ready": "Only a downloaded runtime version can be activated.",
+  "lms-runtime-asset-busy": "This runtime version is being downloaded right now."
+}

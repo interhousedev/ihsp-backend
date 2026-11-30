@@ -4,15 +4,41 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-## [1.18.0] - 2026-11-29
+## [1.18.0] - 2026-11-30
 
-Migrations `identity_0021` and `library_0007` run forward only. Hydra lists the new library and librarian scopes; the deploy ships the updated `hydra.prod.yml`.
+Migrations `identity_0021`, `identity_0022`, `academic_0021`, `library_0007`, `legal_0005`, `onboarding_0002` and `lms_0016` to `lms_0024` run forward only (`lms_0020` converts text blocks to sanitized HTML). Hydra lists the new library, librarian, question-bank and certificates scopes; the deploy ships the updated `hydra.prod.yml`.
 
 ### Added
 
+- LMS code grading limits: per-user, per-IP and per-course grade rate limits, a cap on grades running at once (`IHSP_LMS__CODE_*`, 429/503 with `Retry-After`), and an `Idempotency-Key` header so a retried grade is replayed instead of counted twice. SQL tests compare result rows only (no header, cells joined with ` | `) in the browser and on the server alike.
 - Library MCP server `/mcp/library` for every signed-in person: search by words and by meaning, book details, page text, search inside a book, page images, suggestions (names only or with files), reading lists, shelf and progress.
 - Librarian MCP server `/mcp/librarian` for librarians and administrators: books and files, reading lists, collections, topics, subjects, moderation, UniLibrary, statistics and reindexing.
 - Library search by meaning: books and their page text are embedded (`library_0007` item chunks, daily backfill at 04:50); page images are rendered on demand and cached.
+- LMS HTML embed by URL: approved providers only (the Scratch player first); each lesson page gets its own `frame-src` for the providers it uses.
+- LMS code runtimes: JavaScript, SQL, Python (Pyodide), C/C++ (clang pilot), R (WebR), Haskell (xeus-haskell pilot), web preview, and a validator for YAML, JSON, TOML and INI; student drafts, stdin, Run and Stop, run limits, and automatic tests graded on the server in an isolated runner. Admin page for runtime downloads.
+- LMS interactive video: a timeline with checkpoints (required or optional), feedback, resume where the student stopped, captions and transcripts.
+- LMS multilingual course content (en, uz, ru): AI drafts, review, a stale marker when the source changes, and fallback to the course language.
+- LMS text blocks are sanitized HTML with a WYSIWYG editor (`lms_0020`).
+- LMS AI reviewer reads GitHub and Google Drive files linked in an answer (opt-in per block); `IHSP_GITHUB__TOKEN` and `IHSP_GOOGLE__DRIVE_API_KEY` are optional.
+- LMS MCP: `update_blocks` (batch, all or nothing, `dry_run`, `idempotency_key`), `upload_asset`, `set_code_tests`, `set_video_checkpoints`, `get_translations`, `save_translations`, `review_translations`, `draft_translations`, `read_external_source`; `list_block_types` lists runtimes and embed providers.
+- Guest mode: a public course can be tried without signing in (practice only, no saved progress) and a course has an about page with its cover, outline and join button.
+- Course covers, per-block translation variants (`lms_0022`, `get_block_variants`, `save_block_variant`) and an exam template picker with default templates and Desmos; the TEST picker offers exam templates.
+- SAT-style exam mode: top and bottom bars, a question navigator, a review page, highlights and notes, and an answer eliminator (ABC).
+- Multi-language code blocks: `languages` lists the runtimes a learner can pick and `variants` holds the starter, solution and tests of each other language (`lms_0024` stores a draft per language); syntax highlighting in the editor.
+- LeetCode-style code test cases, with a bulk test add; one shared runner for all runtimes, a warm-up of the chosen runtime and gzip for WebAssembly files make code start faster.
+- Embed origins (admin) for the approved embed providers and the matching CSP `frame-src`; runtime limits are configurable.
+- MCP parity: the LMS and teacher servers expose block variants, badges, `delete_section`, `add_question_blocks_from_bank`, bank questions (`question-bank:*`) and certificates (`certificates:*`); the scopes, also namespaced for `/mcp/app` (`teacher:question-bank:read` and so on), are in `hydra.dev.yml` and `hydra.prod.yml`. Existing connections keep their grants.
+- Student profile page and student search (`/v1/sp/students`), with privacy settings and a mandatory first-entry dialog (`identity_0022`); the identification photo is never shown. Interests are imported from the admission form, and project ideas can suggest students.
+- Groups directory with the homeroom teacher and a toggle to hide groups from the list (`academic_0021`).
+- Welcome tour in IHT ID and a welcome message from the bot (`onboarding_0002`).
+- Legal default drafts in Russian and Uzbek, left unpublished and containing placeholders (`legal_0005`).
+
+### Fixed
+
+- "Explain my mistake" sees the question and the correct answer and continues in the tutor chat; the tutor sees the page context.
+- Text and video blocks are no longer marked done just by opening the lesson.
+- The R runtime (WebR) starts and returns output again.
+- Video captions follow the course language and the watch gate counts only watched time.
 
 ### Known issues
 

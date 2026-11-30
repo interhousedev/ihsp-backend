@@ -10,6 +10,7 @@ from app.modules.admin.application.broadcast_view import BroadcastPresenter
 from app.modules.admin.application.cancel_broadcast import CancelBroadcast
 from app.modules.admin.application.create_broadcast import CreateBroadcast
 from app.modules.admin.application.deliver_broadcast import DeliverBroadcast
+from app.modules.admin.application.embed_origins import EmbedOriginsService
 from app.modules.admin.application.finish_broadcasts import FinishBroadcasts
 from app.modules.admin.application.get_broadcast import GetBroadcast
 from app.modules.admin.application.limit_admin import LimitAdmin
@@ -59,6 +60,7 @@ class AdminServices:
     resolve_audience: ResolveAudience
     platform_settings: PlatformSettingsService
     lyceum_logo: LyceumLogoService
+    embed_origins: EmbedOriginsService
     limit_admin: LimitAdmin
     migration: MigrationService
     bot_admin: BotAdmin
@@ -118,6 +120,7 @@ def build(
         lyceum_logo=LyceumLogoService(
             SqlPlatformSettingsStore(deps.sessionmaker), storage
         ),
+        embed_origins=EmbedOriginsService(SqlPlatformSettingsStore(deps.sessionmaker)),
         limit_admin=LimitAdmin(
             uow_factory=uow_factory,
             identity=identity,

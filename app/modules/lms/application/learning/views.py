@@ -4,6 +4,8 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
+from app.shared.contracts.lms_blocks import CodeGrading, CodeRuntime, ValidateFormat
+
 from pydantic import BaseModel, Field
 
 # - - - People and courses - - -
@@ -107,6 +109,8 @@ class LearningCoursePageBaseView(LearningCourseCardView):
     # How the viewer joined and where to resume (None when not enrolled).
     enrolled_via: str | None = None
     continue_step_id: UUID | None = None
+    # Languages the viewer can switch to: the source first, then the others.
+    languages: list[str] = Field(default_factory=list)
 
 
 class LearningCoursePageView(LearningCoursePageBaseView):
@@ -177,6 +181,8 @@ class LearningAttemptQuestionView(BaseModel):
     blanks: int | None = None
     variables: list[str] | None = None
     code: dict[str, Any] | None = None
+    # Exam questions: the reading passage (sanitized HTML).
+    passage: str | None = None
 
 
 class LearningAttemptView(BaseModel):
@@ -200,7 +206,7 @@ class LearningTextBlockView(BaseModel):
 
     id: str
     type: Literal["text"]
-    markdown: str
+    html: str
     passed: bool = False
 
 
@@ -315,7 +321,11 @@ class LearningInteractionOptionView(BaseModel):
 
 
 class LearningInteractionView(BaseModel):
-    """A pause of an interactive video."""
+    """A pause of an interactive video.
+
+    ``required`` questions must be answered to complete the block; ``pause``
+    stops playback at ``at_sec``.
+    """
 
     id: str
     at_sec: float
@@ -324,6 +334,8 @@ class LearningInteractionView(BaseModel):
     url: str = ""
     multiple: bool = False
     points: float = 1.0
+    required: bool = True
+    pause: bool = True
     options: list[LearningInteractionOptionView] = Field(default_factory=list)
 
 
@@ -335,11 +347,38 @@ class LearningInteractionAnswerView(BaseModel):
 
 
 class LearningInteractionResultView(BaseModel):
-    """The graded answer, the right options (shown after answering) and the total."""
+    """The graded answer, the right options (shown after answering) and the total.
+
+    ``feedback`` is the question's correct or incorrect text for this answer;
+    ``option_feedback`` maps each chosen option to its own feedback (when set).
+    """
 
     answer: LearningInteractionAnswerView
     correct_option_ids: list[str]
     result: LearningBlockResultView
+    feedback: str = ""
+    option_feedback: dict[str, str] = Field(default_factory=dict)
+
+
+class LearningVideoCaptionView(BaseModel):
+    """A WebVTT track of an interactive video: an https ``url`` or an uploaded file.
+
+    With an uploaded file ``url`` is empty and ``file_id`` names the file.
+    """
+
+    lang: Literal["uz", "ru", "en"]
+    label: str
+    file_id: str | None = None
+    url: str = ""
+    default: bool = False
+
+
+class LearningVideoTranscriptView(BaseModel):
+    """A transcript of an interactive video: text, or an uploaded file."""
+
+    lang: Literal["uz", "ru", "en"]
+    text: str = ""
+    file_id: str | None = None
 
 
 class LearningInteractiveVideoBlockView(BaseModel):
@@ -352,6 +391,8 @@ class LearningInteractiveVideoBlockView(BaseModel):
     file_id: str | None = None
     caption: str = ""
     interactions: list[LearningInteractionView] = Field(default_factory=list)
+    captions: list[LearningVideoCaptionView] = Field(default_factory=list)
+    transcripts: list[LearningVideoTranscriptView] = Field(default_factory=list)
     answers: dict[str, LearningInteractionAnswerView] = Field(default_factory=dict)
     result: LearningBlockResultView | None = None
     passed: bool = False
@@ -406,7 +447,14 @@ class LearningExamBlockView(BaseModel):
     kind: Literal["sat", "ap", "custom"]
     directions: str = ""
     reference_sheet: str = ""
-    calculator: Literal["none", "scientific", "graphing"]
+    calculator: Literal["none", "scientific", "graphing", "desmos"]
+    break_sec: int = 0
+    allow_back: bool = True
+    shuffle_questions: bool = False
+    shuffle_options: bool = False
+    results: Literal["full", "score", "none"] = "full"
+    max_attempts: int = 1
+    template_params: dict[str, bool | str | float] = Field(default_factory=dict)
     sections: list[LearningExamSectionView] = Field(default_factory=list)
     scaling: LearningExamScalingView | None = None
     passed: bool = False
@@ -429,13 +477,32 @@ class LearningExamModuleRefView(BaseModel):
     questions_count: int
 
 
+class LearningExamQuestionFrameView(BaseModel):
+    """Signed URLs of a question rendered by the exam template, per device.
+
+    A device is None when no template of the exam kind exists for it. The
+    player may append ``&lang=uz|ru|en``; the frame posts ``ihsp-exam-answer``
+    messages and restores ``ihsp-exam-state``.
+    """
+
+    question_id: str
+    desktop_url: str | None = None
+    mobile_url: str | None = None
+
+
 class LearningExamModuleRunView(LearningExamModuleRefView):
-    """The open module: its questions (no answers) and the server-side timer."""
+    """The open module: its questions (no answers) and the server-side timer.
+
+    ``frames`` is empty unless an exam template exists for the exam kind.
+    """
 
     started_at: datetime
     deadline_at: datetime
     questions: list["LearningAttemptQuestionView"]
     answers: dict[str, dict[str, Any]]
+    frames: list[LearningExamQuestionFrameView] = Field(default_factory=list)
+    # Furthest answered question (run order); without going back, earlier ones lock.
+    reached: int = 0
 
 
 class LearningExamSectionScoreView(BaseModel):
@@ -483,15 +550,20 @@ class LearningExamSessionView(BaseModel):
     next: LearningExamModuleRefView | None = None
     next_is_new_section: bool = False
     result: LearningExamResultView | None = None
+    # 1-based number of this sitting and the retakes still allowed after it.
+    attempt: int = 1
+    attempts_left: int = 0
 
 
 class LearningCodeTestView(BaseModel):
-    """A code block test; a hidden test keeps its name and has empty code."""
+    """A code block test; a hidden test keeps its name and has empty bodies."""
 
     id: str
     name: str = ""
     hidden: bool = False
     code: str = ""
+    stdin: str = ""
+    expected_stdout: str = ""
 
 
 class LearningHiddenTestsView(BaseModel):
@@ -500,29 +572,72 @@ class LearningHiddenTestsView(BaseModel):
     tests: list[LearningCodeTestView] = Field(default_factory=list)
 
 
+class LearningWebFilesView(BaseModel):
+    """Starter files of a web preview exercise."""
+
+    html: str = ""
+    css: str = ""
+    js: str = ""
+
+
+class LearningCodeVariantView(BaseModel):
+    """The starter code and tests of one language of a code block."""
+
+    starter_code: str = ""
+    tests: list[LearningCodeTestView] = Field(default_factory=list)
+
+
 class LearningCodeBlockView(BaseModel):
-    """A runnable code panel, without the author's solution."""
+    """A runnable code panel, without the author's solution.
+
+    With ``grading="isolated"`` hidden tests are not listed: the server runs them.
+    """
 
     id: str
     type: Literal["code"]
-    language: Literal["python", "javascript", "sql"]
+    runtime: CodeRuntime
     instructions: str = ""
     starter: str = ""
+    stdin_sample: str = ""
     tests: list[LearningCodeTestView] = Field(default_factory=list)
     time_limit_ms: int
+    memory_mb: int
+    grading: CodeGrading = "browser"
     graded: bool = False
+    validate_format: ValidateFormat | None = None
+    json_schema: dict[str, Any] | None = None
+    web_files: LearningWebFilesView | None = None
+    languages: list[CodeRuntime] = Field(
+        default_factory=list,
+        description="Languages the learner may pick; empty: only `runtime`.",
+    )
+    variants: dict[str, LearningCodeVariantView] = Field(
+        default_factory=dict,
+        description="Starter code and tests per language of `languages`.",
+    )
     passed: bool = False
     result: LearningBlockResultView | None = None
 
 
 class LearningHtmlBlockView(BaseModel):
-    """An author-uploaded HTML widget."""
+    """An uploaded HTML widget, or an embed of an approved provider.
+
+    For an embed ``embed_url`` is framed from ``frame_origin`` and ``open_url``
+    opens the provider's page in a new tab. For an upload these three are empty
+    (the signed entry URL comes from the widget launch) and ``allowed_sources``
+    lists the origins the widget may frame.
+    """
 
     id: str
     type: Literal["html"]
     title: str = ""
+    source: Literal["upload", "embed"] = "upload"
     package_id: str = ""
     entry: str = "index.html"
+    embed_url: str = ""
+    open_url: str = ""
+    frame_origin: str = ""
+    allowed_sources: list[str] = Field(default_factory=list)
     height_px: int
     allow_fullscreen: bool = False
     graded: bool = False
@@ -699,6 +814,29 @@ class LearningLandingAuthorView(BaseModel):
     role: str
 
 
+class LearningLandingBadgeView(BaseModel):
+    """A course badge on the landing page and what earns it, in the page language."""
+
+    id: UUID
+    title: str
+    description: str
+    image_url: str | None
+    requirement: str
+
+
+class LearningLandingTierView(BaseModel):
+    """A certificate level.
+
+    `min_pct` is the score it needs (None: completion), `require_optional` whether
+    every optional section must be passed too.
+    """
+
+    key: str
+    label: str
+    min_pct: int | None
+    require_optional: bool
+
+
 class LearningLandingView(BaseModel):
     """`CourseLanding`: the public page of a course."""
 
@@ -726,3 +864,5 @@ class LearningLandingView(BaseModel):
     authors: list[LearningLandingAuthorView]
     syllabus: list[LearningLandingSectionView]
     enrolment: LearningLandingEnrolmentView
+    badges: list[LearningLandingBadgeView] = []
+    certificate_tiers: list[LearningLandingTierView] = []
