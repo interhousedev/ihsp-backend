@@ -240,7 +240,12 @@ class ExamTemplateService:
             passage=_SAMPLE_PASSAGE if with_passage else "",
         )
         try:
-            html = render_question(template, context, parent_origin=self.admin_origin)
+            html = render_question(
+                template,
+                context,
+                parent_origin=self.admin_origin,
+                assets_origin=self.lms_origin,
+            )
         except ExamRenderError as exc:
             raise ExamParamsInvalidError(
                 params={"reason": "render", "detail": str(exc)},
@@ -335,6 +340,7 @@ class ExamFrameLinks:
         question_id: str,
         device: str,
         expires: int,
+        position: int | None,
     ) -> str:
         message = "|".join(
             (
@@ -346,6 +352,7 @@ class ExamFrameLinks:
                 question_id,
                 device,
                 str(expires),
+                "" if position is None else str(position),
             )
         )
         digest = hmac.new(self.key, message.encode(), hashlib.sha256).digest()[:18]
@@ -363,11 +370,19 @@ class ExamFrameLinks:
     ) -> str:
         """Return the signed path of the question's frame on the device.
 
-        ``position`` (the run's 1-based number) rides unsigned: it only labels.
+        Every parameter but the page language is signed, ``position`` (the run's
+        1-based number) included, so the learner cannot edit the URL.
         """
         expires = int(self.clock.now().timestamp()) + EXAM_FRAME_SECONDS
         sig = self._signature(
-            course_id, step_id, revision_id, block_id, question_id, device, expires
+            course_id,
+            step_id,
+            revision_id,
+            block_id,
+            question_id,
+            device,
+            expires,
+            position,
         )
         number = f"&n={position}" if position is not None else ""
         return (
@@ -386,12 +401,20 @@ class ExamFrameLinks:
         device: str,
         expires: int,
         sig: str,
+        position: int | None = None,
     ) -> bool:
         """Return whether the signature is valid and not expired."""
         if expires < int(self.clock.now().timestamp()):
             return False
         expected = self._signature(
-            course_id, step_id, revision_id, block_id, question_id, device, expires
+            course_id,
+            step_id,
+            revision_id,
+            block_id,
+            question_id,
+            device,
+            expires,
+            position,
         )
         return hmac.compare_digest(sig, expected)
 
@@ -483,7 +506,15 @@ class RenderExamQuestion:
                 template of the exam kind for the device.
         """
         if device not in EXAM_DEVICES or not self.links.verify(
-            course_id, step_id, revision_id, block_id, question_id, device, expires, sig
+            course_id,
+            step_id,
+            revision_id,
+            block_id,
+            question_id,
+            device,
+            expires,
+            sig,
+            position,
         ):
             raise ExamFrameNotFoundError(question_id)
         try:

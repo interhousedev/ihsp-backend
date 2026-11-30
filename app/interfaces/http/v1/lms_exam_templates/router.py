@@ -21,6 +21,7 @@ from app.modules.lms.application.exam_templates import (
     RenderExamQuestion,
     SampleType,
 )
+from app.modules.lms.domain.exam_render import KATEX_PATH
 from app.modules.lms.domain.exam_templates import (
     ExamDevice,
     ExamTemplate,
@@ -189,19 +190,25 @@ async def exam_template_params_schema(
 
 
 def frame_policy(settings: Settings, frames: list[str]) -> str:
-    """Return the CSP of an exam frame: sandboxed, inline only, LMS-framed."""
+    """Return the CSP of an exam frame: sandboxed, inline only, LMS-framed.
+
+    The LMS's own KaTeX copy (script, style and fonts under ``/katex/``) is the
+    only outside asset besides the template's nested frames.
+    """
+    lms = settings.urls.lms.rstrip("/")
+    katex = f"{lms}{KATEX_PATH}/"
     nested = " ".join(frames)
     return (
         "sandbox allow-scripts; "
         "default-src 'none'; "
-        f"script-src 'unsafe-inline'{' ' + nested if nested else ''}; "
-        "style-src 'unsafe-inline'; "
+        f"script-src 'unsafe-inline' {katex}{' ' + nested if nested else ''}; "
+        f"style-src 'unsafe-inline' {katex}; "
         "img-src 'self' https: data:; "
-        "font-src data:; "
+        f"font-src data: {katex}; "
         "connect-src 'none'; "
         "form-action 'none'; "
         f"frame-src {nested or chr(39) + 'none' + chr(39)}; "
-        f"frame-ancestors {settings.urls.lms.rstrip('/')}; "
+        f"frame-ancestors {lms}; "
         "base-uri 'none'"
     )
 

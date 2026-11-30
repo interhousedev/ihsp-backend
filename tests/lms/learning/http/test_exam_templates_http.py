@@ -63,7 +63,7 @@ def _revision() -> RevisionData:
     question = Question(
         id="q1",
         type="single",
-        prompt="Pick the right one",
+        prompt="Pick the right one: $x^2$",
         explanation=SECRET_EXPLANATION,
         options=[
             Option(id="a", text="Wrong", correct=False),
@@ -181,3 +181,38 @@ async def test_render_route_signature(
     expired = await client.get(url)
     assert expired.status_code == 404
     assert "sandbox" in expired.headers["content-security-policy"]
+
+
+async def test_render_route_loads_katex_for_math(
+    client: AsyncClient, links: ExamFrameLinks, settings: Settings
+) -> None:
+    url = links.url(COURSE, STEP, REV, "exam1", "q1", "desktop")
+    ok = await client.get(url)
+    assert ok.status_code == 200
+    # the document loads the LMS copy (the service's LMS origin), the CSP allows it
+    assert '<script src="http://lms.test/katex/katex.min.js"></script>' in ok.text
+    katex = f"{settings.urls.lms.rstrip('/')}/katex/"
+    assert 'class="math-inline">x^2</span>' in ok.text
+    csp = ok.headers["content-security-policy"]
+    assert f"script-src 'unsafe-inline' {katex}" in csp
+    assert f"font-src data: {katex};" in csp
+
+
+async def test_render_route_rejects_tampered_params(
+    client: AsyncClient, links: ExamFrameLinks
+) -> None:
+    url = links.url(COURSE, STEP, REV, "exam1", "q1", "desktop", 3)
+    assert url.endswith("&n=3")
+    assert (await client.get(url)).status_code == 200
+    # the learner edits the question number, the device, the expiry or drops one
+    for tampered in (
+        url.replace("&n=3", "&n=1"),
+        url.replace("&n=3", ""),
+        url.replace("device=desktop", "device=mobile"),
+        url.replace("&exp=", "&exp=9"),
+        url.replace(f"rev={REV}", f"rev={uuid4()}"),
+        url.replace("exam1", "exam2"),
+    ):
+        assert (await client.get(tampered)).status_code == 404, tampered
+    # the page language is the only unsigned parameter
+    assert (await client.get(f"{url}&lang=ru")).status_code == 200
