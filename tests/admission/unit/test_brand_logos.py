@@ -17,8 +17,8 @@ from tests.admission.unit.test_documents_flow import _entry
 
 import pytest
 
-# A storage URL: the HTTP layer answers external logo URLs as null.
-OWN = "http://localhost:9000/ihsp-dev/admission/org-media/c.png"
+# Our media route: the HTTP layer answers external logo URLs as null.
+OWN = "http://localhost:8000/v1/admission/org-media/" + "c" * 64 + ".png"
 LOGO = InstitutionBrand("Columbia", OWN, "contain", 1.4)
 
 
