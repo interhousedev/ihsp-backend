@@ -66,3 +66,7 @@ temp-*
 
 # MkDocs build output
 site/
+
+# local agent reports (prod operator details)
+.omp/reports/
+.DS_Store
