@@ -436,7 +436,7 @@ services:
       IHSP_STORAGE_ORIGIN: http://localhost:${LOCAL_S3_PORT:-9100}
       # connect-src / img-src of the CSP header: plain-HTTP API and storage of this stack
       CSP_CONNECT_SRC: "'self' http://api.${LOCAL_DOMAIN:-localhost}${LOCAL_PORT_SUFFIX:-} http://localhost:${LOCAL_S3_PORT:-9100}"
-      CSP_IMG_SRC: "'self' data: blob: http://localhost:${LOCAL_S3_PORT:-9100}"
+      CSP_IMG_SRC: "'self' data: blob: http://api.${LOCAL_DOMAIN:-localhost}${LOCAL_PORT_SUFFIX:-} http://localhost:${LOCAL_S3_PORT:-9100}"
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]

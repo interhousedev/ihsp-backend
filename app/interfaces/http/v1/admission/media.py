@@ -6,16 +6,16 @@ addresses are answered as null and the apps draw their monogram instead; the
 `admission_mirror_media.py` job copies them into storage.
 """
 
+from app.modules.admission.infrastructure.media_mirror import PREFIX, media_route_base
 from app.settings import Settings
 
 _own_base: str | None = None
 
 
 def configure_served_media(settings: Settings) -> None:
-    """Remember `<public endpoint>/<bucket>/`; called once by the HTTP process."""
+    """Remember the media route prefix; called once by the HTTP process."""
     global _own_base
-    s3 = settings.s3
-    _own_base = f"{s3.public_endpoint_url.rstrip('/')}/{s3.bucket}/"
+    _own_base = f"{media_route_base(settings.urls.api)}/{PREFIX}"
 
 
 def served_media(url: str | None) -> str | None:

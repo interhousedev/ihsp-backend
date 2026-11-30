@@ -162,14 +162,14 @@ async def _no_put(_k: str, _d: bytes, _c: str) -> None:
     raise AssertionError("nothing to store")
 
 
-def test_served_media_hides_external_urls() -> None:
+def test_served_media_keeps_only_the_media_route() -> None:
     settings = load_settings()
     configure_served_media(settings)
     try:
-        own = (
-            f"{settings.s3.public_endpoint_url.rstrip('/')}/{settings.s3.bucket}/x.png"
-        )
+        own = f"{settings.urls.api.rstrip('/')}/v1/admission/org-media/{'a' * 64}.png"
         assert served_media(own) == own
+        bucket = f"{settings.s3.public_endpoint_url.rstrip('/')}/{settings.s3.bucket}"
+        assert served_media(f"{bucket}/admission/org-media/x.png") is None
         assert served_media("https://upload.wikimedia.org/a.png") is None
         assert served_media(None) is None
     finally:
