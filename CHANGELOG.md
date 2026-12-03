@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.18.3] - 2026-12-03
+
+### Added
+
+- Admission country profiles: seed data for 40 study destinations, with 18 categories in Uzbek, Russian and English.
+
 ## [1.18.2] - 2026-11-30
 
 ### Fixed
