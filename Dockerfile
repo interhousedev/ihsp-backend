@@ -11,7 +11,7 @@
 # (python-magic loads it when the file sniffer is used). No uv, no pip, no compiler, no git, no shell
 # history. The wheels bundle their own native libraries (asyncpg, cryptography, lxml, pypdfium2, ...).
 
-FROM python:3.13.18-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS builder
+FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.12.23 /uv /uvx /bin/
 
@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
 
 # ---------------------------------------------------------------------------------------------------
-FROM python:3.13.18-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS runtime
+FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime
 
 # Debian security fixes newer than the pinned base image come in with the upgrade.
 # python-magic needs libmagic at import time; ffmpeg cuts the audio out of bot videos.
