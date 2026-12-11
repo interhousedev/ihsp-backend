@@ -252,6 +252,27 @@ async def test_budget_hidden_until_finance_consent(
         assert after["answers"] == {}
 
 
+async def test_achievements_follow_the_profile_gate(
+    make_container: ContainerFactory,
+    overrides_cleaned: list[FastAPI],  # noqa: F811
+) -> None:
+    container, client, switch, student, counselor, _ = await _world(
+        make_container, overrides_cleaned, "ach"
+    )
+    stranger = await _user(container, "ach.stranger", Role.COUNSELOR)
+    async with client:
+        mine = await client.get(f"{BASE}/me/achievements")
+        assert mine.status_code == 200, mine.text
+        assert set(mine.json()) == {"courses", "badges", "certificates", "stats"}
+        url = f"{BASE}/students/{student.user_id}/achievements"
+        switch.set(counselor)
+        assert (await client.get(url)).status_code == 200
+        switch.set(stranger)
+        got = await client.get(url)
+        profile = await client.get(f"{BASE}/students/{student.user_id}/profile")
+        assert got.status_code == profile.status_code == 404
+
+
 async def test_admin_lists_all_students_assigns_and_staff_see_deadlines(
     make_container: ContainerFactory,
     overrides_cleaned: list[FastAPI],  # noqa: F811

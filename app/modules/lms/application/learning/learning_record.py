@@ -26,6 +26,7 @@ from app.modules.lms.application.learning.revision_loading import (
     find_test_block,
     load_revision,
 )
+from app.modules.lms.application.media_urls import media_urls
 from app.modules.lms.domain.access_rules import AccessState
 from app.modules.lms.domain.learning.entities import Attempt, LiveVersion
 from app.modules.lms.domain.learning.errors import (
@@ -51,6 +52,7 @@ class LearnerCourseView(BaseModel):
     progress_pct: int
     badges_earned: int
     last_activity_at: datetime | None
+    cover_url: str | None = None
 
 
 class LearnerStepPointsView(BaseModel):
@@ -206,6 +208,9 @@ class LearningRecordQueries:
                         ),
                         badges_earned=badges.get(course.id, 0),
                         last_activity_at=last.get(course.id),
+                        cover_url=media_urls().course(
+                            course.id, "cover", course.cover_file_id
+                        ),
                     )
                 )
         return sorted(out, key=lambda c: c.title.casefold())

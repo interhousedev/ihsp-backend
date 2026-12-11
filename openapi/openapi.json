@@ -289,6 +289,181 @@
         "title": "AccountKind",
         "type": "string"
       },
+      "AchievementBadgeResponse": {
+        "description": "An earned badge.",
+        "properties": {
+          "awarded_at": {
+            "format": "date-time",
+            "title": "Awarded At",
+            "type": "string"
+          },
+          "course_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Title"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "image_url",
+          "awarded_at",
+          "course_title"
+        ],
+        "title": "AchievementBadgeResponse",
+        "type": "object"
+      },
+      "AchievementCertificateResponse": {
+        "description": "A school or course certificate.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
+          },
+          "source": {
+            "enum": [
+              "lms",
+              "school"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "source",
+          "issued_at",
+          "url"
+        ],
+        "title": "AchievementCertificateResponse",
+        "type": "object"
+      },
+      "AchievementCourseResponse": {
+        "description": "An enrolled course.",
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "course_id": {
+            "format": "uuid",
+            "title": "Course Id",
+            "type": "string"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
+          "progress_pct": {
+            "title": "Progress Pct",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "course_id",
+          "title",
+          "progress_pct",
+          "completed",
+          "cover_url"
+        ],
+        "title": "AchievementCourseResponse",
+        "type": "object"
+      },
+      "AchievementStatsResponse": {
+        "description": "Counts of the achievements.",
+        "properties": {
+          "badges": {
+            "title": "Badges",
+            "type": "integer"
+          },
+          "certificates": {
+            "title": "Certificates",
+            "type": "integer"
+          },
+          "courses_completed": {
+            "title": "Courses Completed",
+            "type": "integer"
+          },
+          "courses_enrolled": {
+            "title": "Courses Enrolled",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "courses_enrolled",
+          "courses_completed",
+          "badges",
+          "certificates"
+        ],
+        "title": "AchievementStatsResponse",
+        "type": "object"
+      },
       "ActivateBody": {
         "description": "POST /v1/id/activation/{token}.\n\nThe email and its code are optional for a password reset link of an account\nwhose email is already verified.",
         "properties": {
@@ -40282,6 +40457,11 @@
             "title": "Access",
             "type": "string"
           },
+          "can_enrol": {
+            "default": false,
+            "title": "Can Enrol",
+            "type": "boolean"
+          },
           "cover_file_id": {
             "anyOf": [
               {
@@ -40308,6 +40488,23 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "enrolled": {
+            "default": false,
+            "title": "Enrolled",
+            "type": "boolean"
+          },
+          "first_step_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Step Id"
           },
           "id": {
             "format": "uuid",
@@ -40411,6 +40608,11 @@
             "title": "Can Edit",
             "type": "boolean"
           },
+          "can_enrol": {
+            "default": false,
+            "title": "Can Enrol",
+            "type": "boolean"
+          },
           "changed_since_last_visit": {
             "items": {
               "format": "uuid",
@@ -40482,6 +40684,18 @@
               }
             ],
             "title": "Enrolled Via"
+          },
+          "first_step_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Step Id"
           },
           "id": {
             "format": "uuid",
@@ -40600,8 +40814,8 @@
           "progress_pct",
           "visibility",
           "updated_at",
-          "outline",
           "enrolled",
+          "outline",
           "can_edit",
           "changed_since_last_visit",
           "staff"
@@ -41643,6 +41857,11 @@
             "title": "Can Edit",
             "type": "boolean"
           },
+          "can_enrol": {
+            "default": false,
+            "title": "Can Enrol",
+            "type": "boolean"
+          },
           "changed_since_last_visit": {
             "items": {
               "format": "uuid",
@@ -41714,6 +41933,18 @@
               }
             ],
             "title": "Enrolled Via"
+          },
+          "first_step_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Step Id"
           },
           "id": {
             "format": "uuid",
@@ -41832,8 +42063,8 @@
           "progress_pct",
           "visibility",
           "updated_at",
-          "outline",
           "enrolled",
+          "outline",
           "can_edit",
           "changed_since_last_visit",
           "staff"
@@ -77958,6 +78189,43 @@
         "title": "Student360Response",
         "type": "object"
       },
+      "StudentAchievementsResponse": {
+        "description": "Courses, badges and certificates of a student.",
+        "properties": {
+          "badges": {
+            "items": {
+              "$ref": "#/components/schemas/AchievementBadgeResponse"
+            },
+            "title": "Badges",
+            "type": "array"
+          },
+          "certificates": {
+            "items": {
+              "$ref": "#/components/schemas/AchievementCertificateResponse"
+            },
+            "title": "Certificates",
+            "type": "array"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/AchievementCourseResponse"
+            },
+            "title": "Courses",
+            "type": "array"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/AchievementStatsResponse"
+          }
+        },
+        "required": [
+          "courses",
+          "badges",
+          "certificates",
+          "stats"
+        ],
+        "title": "StudentAchievementsResponse",
+        "type": "object"
+      },
       "StudentCardResponse": {
         "description": "The student's own card with its permanent QR token.",
         "properties": {
@@ -90360,7 +90628,11 @@
               "alerts",
               "get_started",
               "library_loans",
-              "notebook_recents"
+              "notebook_recents",
+              "flashcard_sets",
+              "opportunities",
+              "admission_deadlines",
+              "achievements"
             ],
             "title": "Kind",
             "type": "string"
@@ -90372,7 +90644,8 @@
               "2x1",
               "2x2",
               "2x4",
-              "4x1"
+              "4x1",
+              "4x2"
             ],
             "title": "Size",
             "type": "string"
@@ -90441,7 +90714,11 @@
               "alerts",
               "get_started",
               "library_loans",
-              "notebook_recents"
+              "notebook_recents",
+              "flashcard_sets",
+              "opportunities",
+              "admission_deadlines",
+              "achievements"
             ],
             "title": "Kind",
             "type": "string"
@@ -90453,7 +90730,8 @@
               "2x1",
               "2x2",
               "2x4",
-              "4x1"
+              "4x1",
+              "4x2"
             ],
             "title": "Size",
             "type": "string"
@@ -126636,6 +126914,28 @@
         ]
       }
     },
+    "/v1/admission/me/achievements": {
+      "get": {
+        "description": "Return my courses, badges and certificates.",
+        "operationId": "admission_my_achievements",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentAchievementsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Achievements",
+        "tags": [
+          "admission"
+        ]
+      }
+    },
     "/v1/admission/me/alignment": {
       "get": {
         "description": "Return my latest alignment map.",
@@ -135459,6 +135759,50 @@
           }
         },
         "summary": "Remind Transcript",
+        "tags": [
+          "admission"
+        ]
+      }
+    },
+    "/v1/admission/students/{student_id}/achievements": {
+      "get": {
+        "description": "Return a student's courses, badges and certificates as the caller may see.",
+        "operationId": "admission_student_achievements",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentAchievementsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Student Achievements",
         "tags": [
           "admission"
         ]
@@ -169609,6 +169953,28 @@
         "summary": "Set Visibility",
         "tags": [
           "sp-groups"
+        ]
+      }
+    },
+    "/v1/sp/me/achievements": {
+      "get": {
+        "description": "Return my courses, badges and certificates.",
+        "operationId": "sp_my_achievements",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentAchievementsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get My Achievements",
+        "tags": [
+          "sp-students"
         ]
       }
     },

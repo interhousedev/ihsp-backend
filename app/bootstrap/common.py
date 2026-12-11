@@ -174,6 +174,9 @@ from app.modules.files.wiring import build as build_files
 from app.modules.flashcards.ports.share_resolver import ShareResolver
 from app.modules.flashcards.wiring import build as build_flashcards
 from app.modules.identity.application.register_ports import CredentialStore
+from app.modules.identity.application.student_achievements import (
+    StudentAchievements,
+)
 from app.modules.identity.application.student_card import (
     CardLogo,
     StudentCardService,
@@ -949,6 +952,9 @@ class _Assembler:
             privacy=c.identity.privacy_directory,
             showcase=profile_reader,
             standing=profile_reader,
+        )
+        c.student_achievements = StudentAchievements(
+            identity=c.identity.directory, source=profile_reader
         )
         github_token = c.settings.github.token
         drive_key = c.settings.google.drive_api_key

@@ -6,9 +6,13 @@ from typing import Any
 from uuid import UUID
 
 from app.interfaces.http.v1.admission.deps import AdmissionCtx, ContainerDep, StudentCtx
+from app.interfaces.http.v1.sp_students.achievements import (
+    StudentAchievementsResponse,
+)
 from app.modules.admission.application.profile import ProfileView
 from app.modules.admission.application.profile_alignment import AlignmentResult
 from app.modules.admission.domain.errors import AdmissionNotFoundError
+from app.modules.admission.domain.permissions import Permission
 from app.modules.admission.domain.profile_words import WordsState
 
 from fastapi import APIRouter
@@ -197,6 +201,27 @@ async def _latest(
     return AlignmentOut.of(result)
 
 
+async def get_my_achievements(
+    container: ContainerDep, ctx: StudentCtx
+) -> StudentAchievementsResponse:
+    """Return my courses, badges and certificates."""
+    return StudentAchievementsResponse.of(
+        await container.student_achievements.of(ctx.user_id, ctx.user_id)
+    )
+
+
+async def get_student_achievements(
+    student_id: UUID, container: ContainerDep, ctx: AdmissionCtx
+) -> StudentAchievementsResponse:
+    """Return a student's courses, badges and certificates as the caller may see."""
+    await container.admission.access.require(
+        ctx, student_id, Permission.PROFILE_READ, object_type="achievements"
+    )
+    return StudentAchievementsResponse.of(
+        await container.student_achievements.of(ctx.user_id, student_id)
+    )
+
+
 for _path, _fn, _method, _model, _op in (
     ("/me/profile", get_my_profile, "GET", ProfileOut, "admission_get_my_profile"),
     ("/me/profile", put_my_profile, "PUT", ProfileOut, "admission_put_my_profile"),
@@ -243,6 +268,20 @@ for _path, _fn, _method, _model, _op in (
         "GET",
         AlignmentOut,
         "admission_get_student_alignment",
+    ),
+    (
+        "/me/achievements",
+        get_my_achievements,
+        "GET",
+        StudentAchievementsResponse,
+        "admission_my_achievements",
+    ),
+    (
+        "/students/{student_id}/achievements",
+        get_student_achievements,
+        "GET",
+        StudentAchievementsResponse,
+        "admission_student_achievements",
     ),
 ):
     router.add_api_route(

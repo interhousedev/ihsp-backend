@@ -11,6 +11,8 @@ from uuid import UUID
 from app.bootstrap.adapters.admission_certificates import AdmissionCertificatesAdapter
 from app.shared.actor import Actor, Role
 from app.shared.contracts.student_profile import (
+    AchievementBadge,
+    AchievementCourse,
     ShowcaseBadge,
     ShowcaseCertificate,
     ShowcaseCourse,
@@ -63,6 +65,7 @@ class StudentProfileAdapter:
                     title=held.course_title,
                     issued_at=held.issued_at.date(),
                     url=course_certs.verify_url(held.code),
+                    source="lms",
                 )
             )
         return sorted(out, key=lambda c: c.issued_at or dt.date.min, reverse=True)
@@ -93,6 +96,32 @@ class StudentProfileAdapter:
                 image_url=earned.badge.design.image_url,
             )
             for earned in view.earned
+        ]
+
+    async def courses_enrolled(self, user_id: UUID) -> list[AchievementCourse]:
+        """Every enrolled course with its progress, finished or not."""
+        record = self.container.lms.learning.learning_record
+        rows = await record.courses(_as(user_id, Role.STUDENT))
+        return [
+            AchievementCourse(row.course_id, row.title, row.progress_pct, row.cover_url)
+            for row in rows
+        ]
+
+    async def badges_earned(self, user_id: UUID, locale: str) -> list[AchievementBadge]:
+        """Earned badges with the award time and course, newest first."""
+        view = await self.container.lms.badges.of_user(
+            _as(user_id, Role.LMS_ADMIN), user_id
+        )
+        earned = sorted(view.earned, key=lambda e: e.awarded_at, reverse=True)
+        return [
+            AchievementBadge(
+                id=e.badge.id,
+                title=_label(e.badge.name.model_dump(), locale),
+                image_url=e.badge.design.image_url,
+                awarded_at=e.awarded_at,
+                course_title=e.course_title or None,
+            )
+            for e in earned
         ]
 
     async def group_of(self, user_id: UUID) -> StudentGroup | None:

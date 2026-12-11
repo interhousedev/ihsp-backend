@@ -39,6 +39,9 @@ if TYPE_CHECKING:
     from app.modules.files.ports.content_sniffer import ContentSniffer
     from app.modules.files.wiring import FilesServices
     from app.modules.flashcards.wiring import FlashcardsServices
+    from app.modules.identity.application.student_achievements import (
+        StudentAchievements,
+    )
     from app.modules.identity.application.student_card import StudentCardService
     from app.modules.identity.application.student_profile import StudentProfiles
     from app.modules.identity.wiring import IdentityModule
@@ -108,6 +111,7 @@ class Container:
     certificates: "CertificatesServices" = NOT_BUILT
     course_certificates: "CourseCertificates" = NOT_BUILT
     student_profiles: "StudentProfiles" = NOT_BUILT
+    student_achievements: "StudentAchievements" = NOT_BUILT
     knowledge: "KnowledgeServices" = NOT_BUILT
     feedback: "FeedbackServices" = NOT_BUILT
     legal: "LegalServices" = NOT_BUILT

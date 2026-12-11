@@ -6,7 +6,7 @@ and applies the owner's privacy flags. Nothing here decides who may see what.
 
 import datetime as dt
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import UUID
 
 
@@ -18,6 +18,7 @@ class ShowcaseCertificate:
     title: str
     issued_at: dt.date | None
     url: str | None
+    source: Literal["lms", "school"] = "school"
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +54,45 @@ class StudentShowcase(Protocol):
 
     async def badges(self, user_id: UUID, locale: str) -> list[ShowcaseBadge]:
         """Earned badges across all courses."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class AchievementCourse:
+    """An enrolled course with the student's progress."""
+
+    id: UUID
+    title: str
+    progress_pct: int
+    cover_url: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class AchievementBadge:
+    """An earned badge with when and in which course it was awarded."""
+
+    id: UUID
+    title: str
+    image_url: str | None
+    awarded_at: dt.datetime
+    course_title: str | None
+
+
+class StudentAchievementsSource(Protocol):
+    """Everything a student has achieved, for the student's own achievements page."""
+
+    async def certificates(
+        self, user_id: UUID, locale: str
+    ) -> list[ShowcaseCertificate]:
+        """School and course certificates, newest first."""
+        ...
+
+    async def courses_enrolled(self, user_id: UUID) -> list[AchievementCourse]:
+        """All enrolled courses with progress, in progress or finished."""
+        ...
+
+    async def badges_earned(self, user_id: UUID, locale: str) -> list[AchievementBadge]:
+        """Earned badges, newest first."""
         ...
 
 
