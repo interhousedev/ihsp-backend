@@ -73,6 +73,9 @@ async def test_the_catalog_and_my_courses_follow_the_contract(
             "cover_file_id": None,
             "locked": False,
             "access": "public",
+            "enrolled": False,
+            "can_enrol": True,
+            "first_step_id": str(course.step("text").step_id),
         }
     ]
     assert catalog.json()[0]["updated_at"].endswith("Z")

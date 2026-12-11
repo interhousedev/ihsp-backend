@@ -41,6 +41,7 @@ class EnrollInCourse:
                 or course.visibility != "public"
             ):
                 raise CourseNotFoundError(params={"course_id": str(course_ref)})
+            await self.builder.gate.require_course(uow, actor, course.id)
             existing = await uow.enrollments.get(course.id, actor.user_id)
             if existing is None and not can_enrol(
                 course, enrolled=False, now=self.builder.clock.now()
