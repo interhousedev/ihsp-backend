@@ -4,11 +4,15 @@ from typing import Final
 from uuid import UUID
 
 from app.modules.lms.application.learning.audience import AudienceGate
-from app.modules.lms.application.learning.course_page import course_card
+from app.modules.lms.application.learning.course_page import (
+    course_card,
+    self_can_enrol,
+)
 from app.modules.lms.application.learning.types import UowFactory
 from app.modules.lms.application.learning.views import LearningCourseCardView
 from app.modules.lms.domain.access_rules import AccessState
 from app.shared.actor import Actor
+from app.shared.clock import Clock
 
 CATALOG_LIMIT: Final = 200
 
@@ -16,10 +20,13 @@ CATALOG_LIMIT: Final = 200
 class ListCatalog:
     """List the courses anyone can enroll in."""
 
-    def __init__(self, uow_factory: UowFactory, gate: AudienceGate) -> None:
+    def __init__(
+        self, uow_factory: UowFactory, gate: AudienceGate, clock: Clock
+    ) -> None:
         """Store collaborators."""
         self.uow_factory = uow_factory
         self.gate = gate
+        self.clock = clock
 
     async def execute(
         self, *, query: str | None = None, actor: Actor | None = None
@@ -47,6 +54,7 @@ class ListCatalog:
                     e.course_id: e.progress_pct
                     for e in await uow.enrollments.list_for_user(actor.user_id)
                 }
+        now = self.clock.now()
         return [
             course_card(
                 course,
@@ -57,6 +65,13 @@ class ListCatalog:
                 ),
                 progress_pct=progress.get(course.id),
                 access=access[course.id],
+                enrolled=course.id in progress,
+                can_enrol=self_can_enrol(
+                    course,
+                    access[course.id],
+                    enrolled=course.id in progress,
+                    now=now,
+                ),
             )
             for course in courses
         ]

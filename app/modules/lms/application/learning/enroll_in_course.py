@@ -6,7 +6,11 @@ from app.modules.lms.application.learning.course_page import CoursePageBuilder
 from app.modules.lms.application.learning.get_course_page import find_course
 from app.modules.lms.application.learning.types import UowFactory
 from app.modules.lms.application.learning.views import LearningCoursePageView
-from app.modules.lms.domain.learning.errors import CourseNotFoundError
+from app.modules.lms.domain.learning.errors import (
+    CourseNotFoundError,
+    EnrolmentClosedError,
+)
+from app.modules.lms.domain.learning.landing import can_enrol
 from app.shared.actor import Actor
 from app.shared.tasks import TaskKicker
 
@@ -37,8 +41,12 @@ class EnrollInCourse:
                 or course.visibility != "public"
             ):
                 raise CourseNotFoundError(params={"course_id": str(course_ref)})
-            await self.builder.gate.require_course(uow, actor, course.id)
-            enrollment = await uow.enrollments.add(
+            existing = await uow.enrollments.get(course.id, actor.user_id)
+            if existing is None and not can_enrol(
+                course, enrolled=False, now=self.builder.clock.now()
+            ):
+                raise EnrolmentClosedError(params={"course_id": str(course.id)})
+            enrollment = existing or await uow.enrollments.add(
                 course_id=course.id, user_id=actor.user_id, via="self"
             )
             page = await self.builder.build(uow, actor, course, enrollment)

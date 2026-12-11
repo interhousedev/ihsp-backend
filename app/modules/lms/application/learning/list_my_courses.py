@@ -71,6 +71,8 @@ class ListMyCourses:
                     version,
                     progress_pct=enrollment.progress_pct,
                     access=access[course.id],
+                    enrolled=True,
+                    can_enrol=False,
                 )
             )
         return sorted(cards, key=lambda card: card.title.casefold())

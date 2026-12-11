@@ -38,6 +38,10 @@ class LearningCourseCardView(BaseModel):
     # is "public", "signed_in", "students" or "chosen".
     locked: bool = False
     access: Literal["public", "signed_in", "students", "chosen"] = "public"
+    # Viewer state: has an enrollment, may self-enrol now, first visible step.
+    enrolled: bool = False
+    can_enrol: bool = False
+    first_step_id: UUID | None = None
 
 
 class LearningContactView(BaseModel):

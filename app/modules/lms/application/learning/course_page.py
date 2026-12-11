@@ -33,6 +33,7 @@ from app.modules.lms.domain.learning.entities import (
     LiveVersion,
     StaffMember,
 )
+from app.modules.lms.domain.learning.landing import can_enrol
 from app.modules.lms.domain.learning.live import (
     RenderCache,
     StepChange,
@@ -50,21 +51,33 @@ def offered_languages(course: LearningCourse) -> list[str]:
     return [course.language, *dict.fromkeys(others)]
 
 
+def self_can_enrol(
+    course: LearningCourse, access: CourseAccess, *, enrolled: bool, now: datetime
+) -> bool:
+    """Return True if the viewer may self-enrol: open access plus the landing rule."""
+    return access.state is AccessState.OPEN and can_enrol(
+        course, enrolled=enrolled, now=now
+    )
+
+
 def course_card(
     course: LearningCourse,
     version: LiveVersion | None,
     *,
     progress_pct: int | None,
     access: CourseAccess,
+    enrolled: bool = False,
+    can_enrol: bool = False,
 ) -> LearningCourseCardView:
     """Return a course for lists; only the steps the viewer sees are counted."""
+    visible = access.visible(version.manifest.step_ids()) if version else []
     return LearningCourseCardView(
         id=course.id,
         slug=course.slug,
         title=course.title,
         description=course.description,
         cover_url=media_urls().course(course.id, "cover", course.cover_file_id),
-        steps_count=len(access.visible(version.manifest.step_ids())) if version else 0,
+        steps_count=len(visible),
         progress_pct=progress_pct,
         visibility="invite" if course.visibility == "invite" else "public",
         updated_at=version.created_at if version else None,
@@ -73,6 +86,9 @@ def course_card(
         cover_file_id=course.cover_file_id,
         locked=access.state is AccessState.LOCKED,
         access=access.audience.value,
+        enrolled=enrolled,
+        can_enrol=can_enrol,
+        first_step_id=visible[0] if visible else None,
     )
 
 
@@ -119,6 +135,10 @@ class CoursePageBuilder:
             version,
             progress_pct=enrollment.progress_pct if enrollment else None,
             access=audience,
+            enrolled=enrollment is not None,
+            can_enrol=self_can_enrol(
+                course, audience, enrolled=enrollment is not None, now=now
+            ),
         )
         locked_sections = await self._mastery_locked(
             actor, course, version, audience, enrolled=enrollment is not None
@@ -133,7 +153,7 @@ class CoursePageBuilder:
             mastery_locked=locked_sections,
         )
         return LearningCoursePageView(
-            **card.model_dump(),
+            **card.model_dump(exclude={"enrolled"}),
             staff=await self._staff(uow, course.id),
             outline=outline,
             enrolled=enrollment is not None,
@@ -159,9 +179,17 @@ class CoursePageBuilder:
             if version is not None
             else CoursePoints(steps={})
         )
-        card = course_card(course, version, progress_pct=None, access=audience)
+        card = course_card(
+            course,
+            version,
+            progress_pct=None,
+            access=audience,
+            can_enrol=self_can_enrol(
+                course, audience, enrolled=False, now=self.clock.now()
+            ),
+        )
         return LearningGuestCoursePageView(
-            **card.model_dump(),
+            **card.model_dump(exclude={"enrolled"}),
             staff=[
                 LearningGuestStaffItemView(name=_name(user), position=member.position)
                 for member, user in await self._members(uow, course.id)

@@ -1,9 +1,14 @@
 """LMS-1, LMS-3, LMS-19, UF-LMS-01, UF-LMS-02: catalog, enrollment and invite codes."""
 
+from datetime import UTC, datetime
+from uuid import UUID
+
 from app.modules.lms.domain.learning.errors import (
     CourseNotFoundError,
+    EnrolmentClosedError,
     InviteNotValidError,
 )
+from app.modules.lms.infrastructure.orm.course import Course
 from app.modules.lms.wiring_learning import LearningServices
 from app.shared.actor import Actor
 from app.shared.base_error import RateLimitedError
@@ -11,6 +16,7 @@ from app.shared.ids import new_id
 from tests.lms.learning.builders import add_staff, content, seed_course, text_block
 
 import pytest
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 ONE_STEP = [("s1", content("One", text_block()))]
@@ -101,6 +107,81 @@ async def test_enrolling_twice_keeps_one_enrollment(
 
     assert again.enrolled is True
     assert len(mine.enrolled) == 1
+
+
+async def _set_course(
+    maker: async_sessionmaker[AsyncSession], course_id: UUID, **values: object
+) -> None:
+    async with maker() as session:
+        await session.execute(
+            update(Course).where(Course.id == course_id).values(**values)
+        )
+        await session.commit()
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"enrolment_open": False},
+        {"enrolment_ends_at": datetime(2000, 1, 1, tzinfo=UTC)},
+        {"enrolment_starts_at": datetime(2999, 1, 1, tzinfo=UTC)},
+    ],
+    ids=["closed", "window-over", "window-not-started"],
+)
+async def test_enrolling_in_a_closed_course_is_forbidden(
+    maker: async_sessionmaker[AsyncSession],
+    learning: LearningServices,
+    student: Actor,
+    values: dict[str, object],
+) -> None:
+    """Closed enrolment or a window that does not cover now: `lms/enrolment_closed`."""
+    course = await seed_course(maker, steps=ONE_STEP)
+    await _set_course(maker, course.id, **values)
+
+    with pytest.raises(EnrolmentClosedError) as caught:
+        await learning.enroll_in_course.execute(student, course.id)
+
+    assert caught.value.code == "lms/enrolment_closed"
+    assert (await learning.list_my_courses.execute(student)).enrolled == []
+
+
+async def test_an_enrolled_student_may_enroll_again_after_enrolment_closed(
+    maker: async_sessionmaker[AsyncSession],
+    learning: LearningServices,
+    student: Actor,
+) -> None:
+    """Idempotent: an existing enrollment survives closing the enrolment."""
+    course = await seed_course(maker, steps=ONE_STEP)
+    await learning.enroll_in_course.execute(student, course.id)
+    await _set_course(maker, course.id, enrolment_open=False)
+
+    again = await learning.enroll_in_course.execute(student, course.id)
+
+    assert again.enrolled is True
+
+
+async def test_catalog_cards_carry_the_viewer_state(
+    maker: async_sessionmaker[AsyncSession],
+    learning: LearningServices,
+    student: Actor,
+) -> None:
+    """enrolled, can_enrol and first_step_id depend on the viewer's enrollment."""
+    joined = await seed_course(maker, slug="joined", steps=ONE_STEP)
+    await seed_course(maker, slug="open", steps=ONE_STEP)
+    closed = await seed_course(maker, slug="closed", steps=ONE_STEP)
+    await _set_course(maker, closed.id, enrolment_open=False)
+    await learning.enroll_in_course.execute(student, joined.id)
+
+    cards = {c.slug: c for c in await learning.list_catalog.execute(actor=student)}
+    mine = await learning.list_my_courses.execute(student)
+
+    assert (cards["joined"].enrolled, cards["joined"].can_enrol) == (True, False)
+    assert (cards["open"].enrolled, cards["open"].can_enrol) == (False, True)
+    assert (cards["closed"].enrolled, cards["closed"].can_enrol) == (False, False)
+    assert cards["joined"].first_step_id == joined.step("s1").step_id
+    assert cards["open"].first_step_id is not None
+    assert (mine.enrolled[0].enrolled, mine.enrolled[0].can_enrol) == (True, False)
+    assert mine.enrolled[0].first_step_id == joined.step("s1").step_id
 
 
 @pytest.mark.parametrize(

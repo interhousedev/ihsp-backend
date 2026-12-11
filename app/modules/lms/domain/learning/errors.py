@@ -118,6 +118,13 @@ class NotEnrolledError(ForbiddenError):
     message_key = "lms-learn-not-enrolled"
 
 
+class EnrolmentClosedError(ForbiddenError):
+    """Enrolment is closed, outside its window or outside the audience scope."""
+
+    code = "lms/enrolment_closed"
+    message_key = "lms-learn-enrolment-closed"
+
+
 class ContentLockedError(ForbiddenError):
     """The course or lesson is shown with a lock: the actor is not in its audience."""
 

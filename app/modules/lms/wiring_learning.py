@@ -244,7 +244,7 @@ def build_learning(
         AuditCoachEvents(uow_factory), engagement_uow, clock, levels.hook
     )
     return LearningServices(
-        list_catalog=ListCatalog(uow_factory, gate),
+        list_catalog=ListCatalog(uow_factory, gate, clock),
         list_my_courses=ListMyCourses(uow_factory, clock, gate),
         get_course_page=GetCoursePage(uow_factory, pages, translations),
         enroll_in_course=EnrollInCourse(uow_factory, pages, deps.kicker),
