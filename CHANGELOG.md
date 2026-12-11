@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-11
+
+### Added
+- Student achievements: `GET /v1/sp/me/achievements`, `GET /v1/admission/me/achievements` and `GET /v1/admission/students/{student_id}/achievements` return courses with progress, LMS badges, school and LMS certificates and totals.
+- Dashboard widget kinds `flashcard_sets`, `opportunities`, `admission_deadlines` and `achievements`, and the widget size `4x2`.
+- LMS catalog cards carry `enrolled`, `can_enrol`, `first_step_id` and the progress of enrolled courses.
+
+### Fixed
+- Course enrolment follows the landing rules: outside the enrolment window or when enrolment is closed it answers 403 `lms/enrolment_closed`.
+
 ## [1.18.3] - 2026-12-03
 
 ### Added
