@@ -25,8 +25,12 @@ WidgetKind = Literal[
     "get_started",
     "library_loans",
     "notebook_recents",
+    "flashcard_sets",
+    "opportunities",
+    "admission_deadlines",
+    "achievements",
 ]
-WidgetSize = Literal["1x1", "1x2", "2x1", "2x2", "2x4", "4x1"]
+WidgetSize = Literal["1x1", "1x2", "2x1", "2x2", "2x4", "4x1", "4x2"]
 
 # Sizes are columns x rows; the desktop grid has 4 columns, the phone grid 2.
 WIDGET_SIZES: dict[str, set[str]] = {
@@ -48,6 +52,10 @@ WIDGET_SIZES: dict[str, set[str]] = {
     "get_started": {"2x1", "2x2"},
     "library_loans": {"1x1", "2x1", "2x2"},
     "notebook_recents": {"2x1", "2x2", "2x4"},
+    "flashcard_sets": {"2x1", "4x1"},
+    "opportunities": {"2x1", "4x1"},
+    "admission_deadlines": {"2x1", "2x2", "2x4"},
+    "achievements": {"2x1", "2x2", "4x2"},
 }
 # Stored on every widget of a layout that already has the Today widget kinds.
 LAYOUT_MARK = ("layout", "2")

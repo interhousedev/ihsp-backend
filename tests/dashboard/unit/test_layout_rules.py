@@ -42,9 +42,13 @@ def test_strip_widgets_take_the_full_width() -> None:
 
 
 def test_new_kinds_are_known() -> None:
-    """Library loans and recent notebooks are valid kinds."""
+    """The newer widget kinds are valid at their sizes."""
     assert widget("library_loans", "2x1").kind == "library_loans"
     assert widget("notebook_recents", "2x4").kind == "notebook_recents"
+    assert widget("flashcard_sets", "4x1").kind == "flashcard_sets"
+    assert widget("opportunities", "2x1").kind == "opportunities"
+    assert widget("admission_deadlines", "2x4").kind == "admission_deadlines"
+    assert widget("achievements", "4x2").kind == "achievements"
 
 
 def test_every_allowed_size_is_accepted() -> None:
