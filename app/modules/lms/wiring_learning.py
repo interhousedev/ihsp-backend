@@ -76,6 +76,7 @@ from app.modules.lms.application.learning.record_widget_result import (
     RecordWidgetResult,
 )
 from app.modules.lms.application.learning.redeem_media_grant import RedeemMediaGrant
+from app.modules.lms.application.learning.resolve_course import ResolveCourseId
 from app.modules.lms.application.learning.review_card import ReviewCard
 from app.modules.lms.application.learning.revoke_media_grants import RevokeMediaGrants
 from app.modules.lms.application.learning.save_answers import SaveAnswers
@@ -126,6 +127,7 @@ class LearningServices:
     list_catalog: ListCatalog
     list_my_courses: ListMyCourses
     get_course_page: GetCoursePage
+    resolve_course_id: ResolveCourseId
     enroll_in_course: EnrollInCourse
     join_course: JoinCourse
     get_step_view: GetStepView
@@ -247,6 +249,7 @@ def build_learning(
         list_catalog=ListCatalog(uow_factory, gate, clock),
         list_my_courses=ListMyCourses(uow_factory, clock, gate),
         get_course_page=GetCoursePage(uow_factory, pages, translations),
+        resolve_course_id=ResolveCourseId(uow_factory),
         enroll_in_course=EnrollInCourse(uow_factory, pages, deps.kicker),
         join_course=JoinCourse(uow_factory, pages, deps.rate_limiter, deps.kicker),
         get_step_view=GetStepView(

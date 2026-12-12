@@ -40,7 +40,7 @@ SVG_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 
 
 async def get_h5p_launch(
-    course_id: UUID,
+    course_id: UUID | str,
     step_id: UUID,
     block_id: str,
     response: Response,
@@ -49,8 +49,9 @@ async def get_h5p_launch(
 ) -> H5PLaunchView:
     """Return the signed base URL of the block's package (enrolled or staff)."""
     response.headers["Cache-Control"] = "no-store"
+    resolved = await container.lms.learning.resolve_course_id.execute(course_id)
     view: H5PLaunchView = await container.lms.learning.get_h5p_launch.execute(
-        actor, course_id, step_id, block_id
+        actor, resolved, step_id, block_id
     )
     return view
 

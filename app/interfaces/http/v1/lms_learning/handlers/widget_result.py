@@ -23,7 +23,7 @@ WIDGET_RESULT_WINDOW_SECONDS = 60
 
 
 async def record_widget_result(
-    course_id: UUID,
+    course_id: UUID | str,
     step_id: UUID,
     block_id: str,
     body: LearningWidgetResultBody,
@@ -39,8 +39,9 @@ async def record_widget_result(
         window_seconds=WIDGET_RESULT_WINDOW_SECONDS,
     )
     learning = container.lms.learning
+    resolved = await container.lms.learning.resolve_course_id.execute(course_id)
     view: LearningBlockResultView = await learning.record_widget_result.execute(
-        actor, course_id, step_id, block_id, body.score_pct, body.passed
+        actor, resolved, step_id, block_id, body.score_pct, body.passed
     )
     return view
 
@@ -51,7 +52,7 @@ HIDDEN_TESTS_WINDOW_SECONDS = 60
 
 
 async def get_hidden_tests(
-    course_id: UUID,
+    course_id: UUID | str,
     step_id: UUID,
     block_id: str,
     response: Response,
@@ -70,7 +71,8 @@ async def get_hidden_tests(
         window_seconds=HIDDEN_TESTS_WINDOW_SECONDS,
     )
     learning = container.lms.learning
+    resolved = await container.lms.learning.resolve_course_id.execute(course_id)
     view: LearningHiddenTestsView = await learning.get_hidden_tests.execute(
-        actor, course_id, step_id, block_id, runtime
+        actor, resolved, step_id, block_id, runtime
     )
     return view

@@ -236,6 +236,29 @@ async def test_a_step_is_read_and_marked_viewed(
     assert not FORBIDDEN_KEYS & keys_of(test_step.json())
 
 
+async def test_a_step_opens_by_the_slug_of_its_course(
+    client: AsyncClient,
+    caller: dict[str, Actor],
+    student: Actor,
+    learning: LearningServices,
+    maker: async_sessionmaker[AsyncSession],
+) -> None:
+    """The web links by slug: .../courses/{slug}/steps/{id} equals the id form."""
+    course = await course_with_everything(maker)
+    await learning.enroll_in_course.execute(student, course.id)
+    caller["actor"] = student
+    text = course.step("text").step_id
+
+    by_id = await client.get(f"/v1/lms/courses/{course.id}/steps/{text}")
+    by_slug = await client.get(f"/v1/lms/courses/{course.slug}/steps/{text}")
+    unknown = await client.get(f"/v1/lms/courses/no-such-course/steps/{text}")
+
+    assert by_slug.status_code == 200
+    assert by_slug.json() == by_id.json()
+    assert unknown.status_code == 404
+    assert unknown.json()["type"] == "lms/course-not-found"
+
+
 async def test_a_student_who_is_not_enrolled_gets_a_403_problem(
     client: AsyncClient,
     caller: dict[str, Actor],

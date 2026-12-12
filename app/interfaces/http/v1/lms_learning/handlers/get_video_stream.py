@@ -15,7 +15,7 @@ from fastapi import Depends, Response
 
 
 async def get_video_stream(
-    course_id: UUID,
+    course_id: UUID | str,
     step_id: UUID,
     block_id: str,
     response: Response,
@@ -24,14 +24,15 @@ async def get_video_stream(
 ) -> VideoStreamView:
     """Return a presigned GET URL of an uploaded video (enrolled or staff)."""
     response.headers["Cache-Control"] = "no-store"
+    resolved = await container.lms.learning.resolve_course_id.execute(course_id)
     view: VideoStreamView = await container.lms.learning.get_video_stream.execute(
-        actor, course_id, step_id, block_id
+        actor, resolved, step_id, block_id
     )
     return view
 
 
 async def get_video_captions(
-    course_id: UUID,
+    course_id: UUID | str,
     step_id: UUID,
     block_id: str,
     response: Response,
@@ -40,7 +41,8 @@ async def get_video_captions(
 ) -> VideoCaptionsView:
     """Return presigned GET URLs of a video's WebVTT caption tracks."""
     response.headers["Cache-Control"] = "no-store"
+    resolved = await container.lms.learning.resolve_course_id.execute(course_id)
     view: VideoCaptionsView = await container.lms.learning.get_video_captions.execute(
-        actor, course_id, step_id, block_id
+        actor, resolved, step_id, block_id
     )
     return view

@@ -83,7 +83,7 @@ def widget_headers(
 
 
 async def get_html_widget_launch(
-    course_id: UUID,
+    course_id: UUID | str,
     step_id: UUID,
     block_id: str,
     response: Response,
@@ -93,8 +93,9 @@ async def get_html_widget_launch(
     """Return the signed URL of the block's widget (enrolled or staff)."""
     response.headers["Cache-Control"] = "no-store"
     learning = container.lms.learning
+    resolved = await container.lms.learning.resolve_course_id.execute(course_id)
     view: HtmlWidgetLaunchView = await learning.get_html_widget_launch.execute(
-        actor, course_id, step_id, block_id
+        actor, resolved, step_id, block_id
     )
     return view
 

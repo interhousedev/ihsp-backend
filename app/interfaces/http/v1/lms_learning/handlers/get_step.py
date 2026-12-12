@@ -13,7 +13,7 @@ from fastapi import Depends, Query, Response
 
 
 async def get_step(
-    course_id: UUID,
+    course_id: UUID | str,
     step_id: UUID,
     response: Response,
     actor: Annotated[Actor, Depends(get_actor)],
@@ -22,7 +22,8 @@ async def get_step(
 ) -> LearningStepView:
     """Return the live step in `lang` (source fallback), with the caller's state."""
     response.headers["Cache-Control"] = PRIVATE_NO_STORE
+    resolved = await container.lms.learning.resolve_course_id.execute(course_id)
     view: LearningStepView = await container.lms.learning.get_step_view.execute(
-        actor, course_id, step_id, lang
+        actor, resolved, step_id, lang
     )
     return view

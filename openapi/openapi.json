@@ -152870,9 +152870,16 @@
             "name": "course_id",
             "required": true,
             "schema": {
-              "format": "uuid",
-              "title": "Course Id",
-              "type": "string"
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Course Id"
             }
           },
           {
@@ -153374,9 +153381,16 @@
             "name": "course_id",
             "required": true,
             "schema": {
-              "format": "uuid",
-              "title": "Course Id",
-              "type": "string"
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Course Id"
             }
           },
           {
@@ -153437,9 +153451,16 @@
             "name": "course_id",
             "required": true,
             "schema": {
-              "format": "uuid",
-              "title": "Course Id",
-              "type": "string"
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Course Id"
             }
           },
           {
@@ -153500,9 +153521,16 @@
             "name": "course_id",
             "required": true,
             "schema": {
-              "format": "uuid",
-              "title": "Course Id",
-              "type": "string"
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Course Id"
             }
           },
           {
@@ -153592,9 +153620,16 @@
             "name": "course_id",
             "required": true,
             "schema": {
-              "format": "uuid",
-              "title": "Course Id",
-              "type": "string"
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Course Id"
             }
           },
           {
@@ -153655,9 +153690,16 @@
             "name": "course_id",
             "required": true,
             "schema": {
-              "format": "uuid",
-              "title": "Course Id",
-              "type": "string"
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Course Id"
             }
           },
           {
@@ -153728,9 +153770,16 @@
             "name": "course_id",
             "required": true,
             "schema": {
-              "format": "uuid",
-              "title": "Course Id",
-              "type": "string"
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Course Id"
             }
           },
           {
