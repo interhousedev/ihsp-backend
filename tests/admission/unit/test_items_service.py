@@ -163,6 +163,18 @@ class MemItems:
         rows = [r for r in self.d.reviews if r.target_id == target_id]
         return rows[-1] if rows else None
 
+    async def latest_reviews(
+        self, target_kind: str, target_ids: Sequence[UUID]
+    ) -> dict[UUID, StoredReview]:
+        out: dict[UUID, StoredReview] = {}
+        for r in self.d.reviews:
+            if r.target_id in target_ids:
+                out[r.target_id] = r
+        return out
+
+    async def lock_student(self, student_id: UUID) -> None:
+        return None
+
     async def get_review(self, review_id: UUID) -> StoredReview | None:
         return next((r for r in self.d.reviews if r.id == review_id), None)
 

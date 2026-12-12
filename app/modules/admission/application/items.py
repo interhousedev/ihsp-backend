@@ -188,14 +188,12 @@ class ItemService:
             items = await uow.items.list_for(student_id)
             metrics = await uow.items.metrics_for([i.id for i in items])
             words = await uow.items.words(student_id)
-            reviews = {
-                i.id: await uow.items.latest_review(TARGET_KIND, i.id) for i in items
-            }
+            reviews = await uow.items.latest_reviews(TARGET_KIND, [i.id for i in items])
             await uow.commit()
         views: list[ItemView] = []
         for item in items:
             ms = metrics.get(item.id, [])
-            review = reviews[item.id]
+            review = reviews.get(item.id)
             stale = False
             if review is not None:
                 current = (
@@ -226,6 +224,7 @@ class ItemService:
         if len(metrics) > MAX_METRICS:
             raise ItemLimitError(params={"kind": "metric", "limit": MAX_METRICS})
         async with self._uow() as uow:
+            await uow.items.lock_student(ctx.user_id)
             all_items = await uow.items.list_for(ctx.user_id)
             await self._check_certificate(ctx, draft, all_items)
             same = [i for i in all_items if i.kind == item.kind]
@@ -267,6 +266,7 @@ class ItemService:
         if unknown:
             raise AdmissionForbiddenError(params={"permission": "activities:edit"})
         async with self._uow() as uow:
+            await uow.items.lock_student(ctx.user_id)
             item = await owned_item(self._access, uow, ctx, item_id)
             if item.lock_version != lock_version:
                 raise AdmissionConflictError()
@@ -310,6 +310,7 @@ class ItemService:
         Entering another column follows `_check_slot`; the column is renumbered.
         """
         async with self._uow() as uow:
+            await uow.items.lock_student(ctx.user_id)
             item = await owned_item(self._access, uow, ctx, item_id)
             others = [
                 i

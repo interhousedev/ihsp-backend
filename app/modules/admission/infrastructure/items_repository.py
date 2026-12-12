@@ -182,26 +182,41 @@ class SqlItemRepository:
 
     async def update(self, item: Item) -> Item:
         """Store the fields and bump the lock version (compare-and-set)."""
-        row = await self._s.get(ItemRow, item.id)
+        result = await self._s.execute(
+            update(ItemRow)
+            .where(ItemRow.id == item.id, ItemRow.lock_version == item.lock_version)
+            .values(
+                position=item.title,
+                org=item.organization,
+                description=item.description,
+                category=item.category,
+                grade_levels=list(item.grades),
+                hours_week=item.hours_per_week,
+                weeks_year=item.weeks_per_year,
+                status=item.status,
+                timing=list(item.timing),
+                intend_in_college=item.intend_in_college,
+                level=item.level,
+                lock_version=item.lock_version + 1,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if cast(Any, result).rowcount == 0:
+            if await self._s.scalar(select(ItemRow.id).where(ItemRow.id == item.id)):
+                raise AdmissionConflictError()
+            raise AdmissionNotFoundError()
+        row = await self._s.get(ItemRow, item.id, populate_existing=True)
         if row is None:
             raise AdmissionNotFoundError()
-        if row.lock_version != item.lock_version:
-            raise AdmissionConflictError()
-        row.position = item.title
-        row.org = item.organization
-        row.description = item.description
-        row.category = item.category
-        row.grade_levels = list(item.grades)
-        row.hours_week = item.hours_per_week
-        row.weeks_year = item.weeks_per_year
-        row.status = item.status
-        row.timing = list(item.timing)
-        row.intend_in_college = item.intend_in_college
-        row.level = item.level
-        row.lock_version = item.lock_version + 1
-        await self._s.flush()
-        await self._s.refresh(row)
         return _item(row)
+
+    async def lock_student(self, student_id: UUID) -> None:
+        """Serialize item mutations of a student until the transaction ends."""
+        await self._s.execute(
+            select(
+                func.pg_advisory_xact_lock(func.hashtextextended(str(student_id), 0))
+            )
+        )
 
     async def delete(self, item_id: UUID) -> None:
         """Delete the item; metrics, interviews and proofs cascade."""
@@ -344,6 +359,26 @@ class SqlItemRepository:
             .limit(1)
         )
         return _review(row) if row else None
+
+    async def latest_reviews(
+        self, target_kind: str, target_ids: Sequence[UUID]
+    ) -> dict[UUID, StoredReview]:
+        """Return the newest ready review of each target that has one."""
+        if not target_ids:
+            return {}
+        rows = await self._s.scalars(
+            select(ReviewRow)
+            .where(
+                ReviewRow.target_kind == target_kind,
+                ReviewRow.target_id.in_(list(target_ids)),
+                ReviewRow.status == "ready",
+            )
+            .distinct(ReviewRow.target_id)
+            .order_by(
+                ReviewRow.target_id, ReviewRow.created_at.desc(), ReviewRow.id.desc()
+            )
+        )
+        return {r.target_id: _review(r) for r in rows}
 
     async def get_review(self, review_id: UUID) -> StoredReview | None:
         """Return one review."""

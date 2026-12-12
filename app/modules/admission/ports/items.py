@@ -159,6 +159,16 @@ class ItemRepository(Protocol):
         """Return the newest ready review of a target."""
         ...
 
+    async def latest_reviews(
+        self, target_kind: str, target_ids: Sequence[UUID]
+    ) -> dict[UUID, StoredReview]:
+        """Return the newest ready review of each target that has one."""
+        ...
+
+    async def lock_student(self, student_id: UUID) -> None:
+        """Serialize item mutations of a student until the transaction ends."""
+        ...
+
     async def get_review(self, review_id: UUID) -> StoredReview | None:
         """Return one review."""
         ...
