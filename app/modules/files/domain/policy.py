@@ -74,7 +74,7 @@ CLUB_MEDIA_EXTENSIONS = frozenset(
     {".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".mov"}
 )
 VIDEO_UPLOAD_ROLES = frozenset(
-    {Role.TEACHER, Role.ADMIN, Role.LMS_ADMIN, Role.LMS_CREATOR}
+    {Role.TEACHER, Role.ADMIN, Role.LMS_ADMIN, Role.LMS_CREATOR, Role.LMS_PARTNER}
 )
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _SAFE_EXTENSION = re.compile(r"\.[a-z0-9]{1,10}")
@@ -325,7 +325,13 @@ def rule_for_name(name: str) -> TypeRule | None:
 
 def scope_for(actor: Actor) -> FileScope:
     """Students without a staff role use the student scope; everyone else staff."""
-    staff_roles = {Role.TEACHER, Role.ADMIN, Role.LMS_ADMIN, Role.LMS_CREATOR}
+    staff_roles = {
+        Role.TEACHER,
+        Role.ADMIN,
+        Role.LMS_ADMIN,
+        Role.LMS_CREATOR,
+        Role.LMS_PARTNER,
+    }
     if staff_roles & actor.roles:
         return FileScope.STAFF
     return FileScope.STUDENT

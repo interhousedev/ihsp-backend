@@ -68,16 +68,15 @@ async def test_the_lms_admin_grants_lists_and_revokes_the_creator_role(
     assert all(a.actor_id != teacher.id for a in events)
 
 
-async def test_students_cannot_become_course_creators(api: Api) -> None:
-    """422 `id/course-creator-not-staff`; the student keeps the same roles."""
+async def test_students_can_become_course_creators(api: Api) -> None:
+    """No teacher/admin base is needed any more."""
     await lms_admin(api)
     student = await api.world.add_user(roles={Role.STUDENT}, login="s.no")
 
     response = await api.client.put(f"{CREATORS}/{student.id}")
 
-    assert response.status_code == 422
-    assert response.json()["type"] == "id/course-creator-not-staff"
-    assert api.world.user(student.id).roles == {Role.STUDENT}
+    assert response.status_code == 200
+    assert api.world.user(student.id).roles == {Role.STUDENT, Role.LMS_CREATOR}
 
 
 async def test_an_unknown_user_is_404_and_a_member_of_administration_is_fine(

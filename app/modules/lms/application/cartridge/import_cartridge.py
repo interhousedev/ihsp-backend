@@ -75,7 +75,7 @@ class ImportCartridge:
             CartridgeInvalidError: The archive is unsafe or not a cartridge.
             JobCancelled: The job was asked to stop.
         """
-        actor.require(Role.LMS_ADMIN, Role.LMS_CREATOR)
+        actor.require(Role.LMS_ADMIN, Role.LMS_CREATOR, Role.LMS_PARTNER)
         archive, plan = await asyncio.to_thread(_plan, data)
         total = len(plan.assets) + sum(len(s.steps) for s in plan.sections)
         await job_progress(done=0, total=total, note=plan.title)

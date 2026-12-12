@@ -43,7 +43,12 @@ public_router = APIRouter(prefix="/v1/lms", tags=["lms-exam-templates"])
 
 _admin = require_roles(Role.ADMIN, Role.LMS_ADMIN, Role.SU)
 _editor = require_roles(
-    Role.TEACHER, Role.LMS_CREATOR, Role.LMS_ADMIN, Role.ADMIN, Role.SU
+    Role.TEACHER,
+    Role.LMS_CREATOR,
+    Role.LMS_PARTNER,
+    Role.LMS_ADMIN,
+    Role.ADMIN,
+    Role.SU,
 )
 
 

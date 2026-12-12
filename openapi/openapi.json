@@ -6754,7 +6754,9 @@
                 "librarian",
                 "counselor",
                 "mentor",
-                "transcript_officer"
+                "transcript_officer",
+                "lms_partner",
+                "activities_admin"
               ],
               "type": "string"
             },
@@ -68910,6 +68912,7 @@
           "admin",
           "lms_admin",
           "lms_creator",
+          "lms_partner",
           "librarian",
           "counselor",
           "mentor",
@@ -78073,7 +78076,9 @@
                 "librarian",
                 "counselor",
                 "mentor",
-                "transcript_officer"
+                "transcript_officer",
+                "lms_partner",
+                "activities_admin"
               ],
               "type": "string"
             },
@@ -95010,7 +95015,9 @@
                 "librarian",
                 "counselor",
                 "mentor",
-                "transcript_officer"
+                "transcript_officer",
+                "lms_partner",
+                "activities_admin"
               ],
               "type": "string"
             },

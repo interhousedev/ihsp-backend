@@ -13,40 +13,21 @@ from app.modules.identity.domain.audit_event import (
     ROLE_GRANTED,
     ROLE_REVOKED,
 )
-from app.modules.identity.domain.errors import (
-    CourseCreatorNotStaffError,
-    LmsAdminNeedsAdminError,
-    SelfActionForbiddenError,
-)
+from app.modules.identity.domain.errors import SelfActionForbiddenError
 from app.modules.identity.domain.user import User
 from app.modules.identity.ports.unit_of_work import UowFactory
 from app.shared.actor import Actor, Role
 from app.shared.base_error import ValidationFailedError
 from app.shared.notifications import AuditDraft
 
-MANAGED_ROLES = frozenset(
-    {
-        Role.ADMIN,
-        Role.LMS_ADMIN,
-        Role.LMS_CREATOR,
-        Role.LIBRARIAN,
-        Role.COUNSELOR,
-        Role.MENTOR,
-        Role.TRANSCRIPT_OFFICER,
-    }
-)
-# Who may become a course creator.
-COURSE_CREATOR_BASES = frozenset({Role.TEACHER, Role.ADMIN})
+MANAGED_ROLES = frozenset(role for role in Role if role is not Role.SU)
 
 
 @dataclass(frozen=True, slots=True)
 class ChangeRoles:
     """Any role change logs the user out everywhere in the same transaction (ID-11).
 
-    `lms_admin` is granted to a teacher or an administrator (teachers get it by
-    default; an administrator can remove it) and goes along when the last of those
-    two roles is removed. `lms_creator` is only granted to a teacher or an
-    administrator.
+    Every role except `su` can be granted or revoked; roles are independent.
     """
 
     uow_factory: UowFactory
@@ -65,7 +46,6 @@ class ChangeRoles:
         self._validate(actor, user_id, grant, revoke)
         async with self.uow_factory() as uow:
             user = await require_user(uow, user_id)
-            revoke = self._with_dependents(user, grant, revoke)
             granted = [role for role in dict.fromkeys(grant) if user.grant(role)]
             revoked = [role for role in dict.fromkeys(revoke) if user.revoke(role)]
             if not granted and not revoked:
@@ -94,21 +74,6 @@ class ChangeRoles:
             raise ValidationFailedError(params={"reason": "grant and revoke overlap"})
         if actor.user_id == user_id and Role.ADMIN in revoke:
             raise SelfActionForbiddenError()
-
-    @staticmethod
-    def _with_dependents(
-        user: User, grant: Sequence[Role], revoke: Sequence[Role]
-    ) -> list[Role]:
-        """Check the roles that lean on others; return `revoke` plus what goes along."""
-        after = (user.roles | set(grant)) - set(revoke)
-        if Role.LMS_ADMIN in grant and not after & COURSE_CREATOR_BASES:
-            raise LmsAdminNeedsAdminError()
-        if Role.LMS_CREATOR in grant and not after & COURSE_CREATOR_BASES:
-            raise CourseCreatorNotStaffError()
-        has_base = Role.ADMIN in after or Role.TEACHER in after
-        if Role.ADMIN in revoke and Role.LMS_ADMIN not in revoke and not has_base:
-            return [*revoke, Role.LMS_ADMIN]
-        return list(revoke)
 
     @staticmethod
     def _event(

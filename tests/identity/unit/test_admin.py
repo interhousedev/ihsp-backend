@@ -6,11 +6,9 @@ from app.modules.identity.application.request_context import RequestContext
 from app.modules.identity.domain.errors import (
     ActivationLinkInvalidError,
     AdminResetForbiddenError,
-    CourseCreatorNotStaffError,
     EmailLockedError,
     EmailTakenError,
     InvalidStatusError,
-    LmsAdminNeedsAdminError,
     OtpInvalidError,
     PasswordPolicyError,
     SelfActionForbiddenError,
@@ -399,17 +397,24 @@ async def test_revoking_a_role_is_audited_and_unchanged_roles_do_nothing(
     assert auth_world.store.audit_types(user.id) == ["role.revoked"]
 
 
-async def test_only_administration_roles_can_be_managed_and_not_your_own(
+async def test_any_role_but_su_can_be_managed_and_not_your_own_admin(
     auth_world: World,
 ) -> None:
-    """ADM-5: the Administration and LMS admin roles; no self-demotion."""
+    """ADM-5: every role except `su`; no self-demotion of admin."""
     admin = await admin_of(auth_world)
     user = await auth_world.add_user()
 
     with pytest.raises(ValidationFailedError):
         await auth_world.auth.change_roles.execute(
-            admin, user.id, grant=[Role.TEACHER], revoke=[], ctx=CTX
+            admin, user.id, grant=[Role.SU], revoke=[], ctx=CTX
         )
+    for role in (Role.TEACHER, Role.LMS_PARTNER, Role.ACTIVITIES_ADMIN):
+        await auth_world.auth.change_roles.execute(
+            admin, user.id, grant=[role], revoke=[], ctx=CTX
+        )
+    assert {Role.TEACHER, Role.LMS_PARTNER, Role.ACTIVITIES_ADMIN} <= (
+        auth_world.user(user.id).roles
+    )
     with pytest.raises(SelfActionForbiddenError):
         await auth_world.auth.change_roles.execute(
             admin, admin.user_id, grant=[], revoke=[Role.ADMIN], ctx=CTX
@@ -467,27 +472,21 @@ async def test_the_librarian_grant_event_names_the_role_and_the_admin(
     assert event.metadata == {"role": "librarian"}
 
 
-async def test_lms_admin_is_granted_to_teachers_and_administration_only(
+async def test_lms_admin_is_granted_to_any_user(
     auth_world: World,
 ) -> None:
-    """ADM-5: `lms_admin` needs a teacher or admin base; a student is refused."""
+    """ADM-5: `lms_admin` needs no base role."""
     admin = await admin_of(auth_world)
     teacher = await auth_world.add_user(roles={Role.TEACHER}, login="t.plain")
-    member = await auth_world.add_user(roles={Role.ADMIN}, login="a.member")
     student = await auth_world.add_user(roles={Role.STUDENT}, login="s.plain")
 
-    with pytest.raises(LmsAdminNeedsAdminError):
-        await auth_world.auth.change_roles.execute(
-            admin, student.id, grant=[Role.LMS_ADMIN], revoke=[], ctx=CTX
-        )
-    for user in (teacher, member):
+    for user in (teacher, student):
         await auth_world.auth.change_roles.execute(
             admin, user.id, grant=[Role.LMS_ADMIN], revoke=[], ctx=CTX
         )
 
-    assert auth_world.user(student.id).roles == {Role.STUDENT}
+    assert auth_world.user(student.id).roles == {Role.STUDENT, Role.LMS_ADMIN}
     assert auth_world.user(teacher.id).roles == {Role.TEACHER, Role.LMS_ADMIN}
-    assert auth_world.user(member.id).roles == {Role.ADMIN, Role.LMS_ADMIN}
 
 
 async def test_removing_admin_keeps_lms_admin_of_a_teacher(auth_world: World) -> None:
@@ -506,10 +505,10 @@ async def test_removing_admin_keeps_lms_admin_of_a_teacher(auth_world: World) ->
     assert [(a.metadata or {})["role"] for a in revoked] == ["admin"]
 
 
-async def test_removing_admin_removes_lms_admin_of_a_non_teacher(
+async def test_removing_admin_does_not_remove_lms_admin(
     auth_world: World,
 ) -> None:
-    """ADM-5: without a teacher role `lms_admin` goes along; both are audited."""
+    """`lms_admin` is independent of `admin`; only `admin` is audited."""
     admin = await admin_of(auth_world)
     user = await auth_world.add_user(roles={Role.ADMIN, Role.LMS_ADMIN}, login="a.both")
 
@@ -517,12 +516,9 @@ async def test_removing_admin_removes_lms_admin_of_a_non_teacher(
         admin, user.id, grant=[], revoke=[Role.ADMIN], ctx=CTX
     )
 
-    assert auth_world.user(user.id).roles == set()
+    assert auth_world.user(user.id).roles == {Role.LMS_ADMIN}
     revoked = [a for a in auth_world.store.audits if a.type == "role.revoked"]
-    assert sorted((a.metadata or {})["role"] for a in revoked) == [
-        "admin",
-        "lms_admin",
-    ]
+    assert [(a.metadata or {})["role"] for a in revoked] == ["admin"]
 
 
 async def test_an_admin_can_remove_lms_admin_from_a_teacher(
@@ -555,26 +551,20 @@ async def test_revoking_lms_admin_alone_keeps_admin(auth_world: World) -> None:
     assert auth_world.user(user.id).roles == {Role.ADMIN}
 
 
-async def test_course_creator_is_granted_to_teachers_and_admins_only(
+async def test_course_creator_can_be_granted_to_any_user(
     auth_world: World,
 ) -> None:
-    """ADM-5: a student cannot be a course creator; the grant is audited."""
+    """ADM-5: no teacher/admin base is needed; the grant is audited."""
     admin = await admin_of(auth_world)
-    student = await auth_world.add_user(roles={Role.STUDENT}, login="s.no")
-    teacher = await auth_world.add_user(roles={Role.TEACHER}, login="t.yes")
+    student = await auth_world.add_user(roles={Role.STUDENT}, login="s.yes")
 
-    with pytest.raises(CourseCreatorNotStaffError):
-        await auth_world.auth.change_roles.execute(
-            admin, student.id, grant=[Role.LMS_CREATOR], revoke=[], ctx=CTX
-        )
     await auth_world.auth.change_roles.execute(
-        admin, teacher.id, grant=[Role.LMS_CREATOR], revoke=[], ctx=CTX
+        admin, student.id, grant=[Role.LMS_CREATOR], revoke=[], ctx=CTX
     )
 
-    assert auth_world.user(student.id).roles == {Role.STUDENT}
-    assert auth_world.user(teacher.id).roles == {Role.TEACHER, Role.LMS_CREATOR}
+    assert auth_world.user(student.id).roles == {Role.STUDENT, Role.LMS_CREATOR}
     event = next(a for a in auth_world.store.audits if a.type == "role.granted")
-    assert event.user_id == teacher.id
+    assert event.user_id == student.id
     assert event.actor_id == admin.user_id
     assert event.metadata == {"role": "lms_creator"}
 

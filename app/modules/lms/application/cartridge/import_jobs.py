@@ -50,7 +50,7 @@ class StartCartridgeImport:
             ForbiddenError: Neither an LMS admin nor a course creator.
             CartridgeInvalidError: Too large, or not a zip archive.
         """
-        actor.require(Role.LMS_ADMIN, Role.LMS_CREATOR)
+        actor.require(Role.LMS_ADMIN, Role.LMS_CREATOR, Role.LMS_PARTNER)
         if not scope_allows(actor.scopes, COURSES_WRITE):
             raise CoursePermissionError(params={"permission": COURSES_WRITE})
         if len(data) > MAX_ARCHIVE_BYTES:

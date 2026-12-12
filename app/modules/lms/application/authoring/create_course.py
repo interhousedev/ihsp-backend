@@ -46,7 +46,7 @@ class CreateCourse:
         self, actor: Actor, *, title: str, slug: str, visibility: Visibility
     ) -> CourseDraftView:
         """Create the course with an empty outline and no live version."""
-        actor.require(Role.LMS_ADMIN, Role.LMS_CREATOR)
+        actor.require(Role.LMS_ADMIN, Role.LMS_CREATOR, Role.LMS_PARTNER)
         if not scope_allows(actor.scopes, COURSES_WRITE):
             raise CoursePermissionError(params={"permission": COURSES_WRITE})
         clean = clean_title(title)

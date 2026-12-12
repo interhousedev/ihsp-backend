@@ -144,6 +144,30 @@ async def test_a_course_creator_works_only_on_own_and_shared_courses(
     assert sorted(c["slug"] for c in friend_sees) == ["mine-1", "theirs-1"]
 
 
+async def test_an_lms_partner_creates_courses_but_edits_only_their_own(
+    services: AuthoringServices,
+    identity: FakeIdentityDirectory,
+    make_actor: Callable[..., Actor],
+    course: CourseFixture,
+) -> None:
+    """A partner author has the creator scope and nothing school-wide."""
+    partner = make_actor(Role.LMS_PARTNER)
+    identity.add_user("partner", user_id=partner.user_id, roles=[Role.LMS_PARTNER])
+
+    mine = await services.create_course.execute(
+        partner, title="Partner", slug="partner-1", visibility=Visibility.PUBLIC
+    )
+    with pytest.raises(CoursePermissionError):
+        await services.update_course_settings.execute(
+            partner, course.id, status=CourseStatus.ARCHIVED
+        )
+    updated = await services.update_course_settings.execute(
+        partner, mine.id, status=CourseStatus.ARCHIVED
+    )
+
+    assert updated.status == "archived"
+
+
 async def test_slug_must_be_valid_and_unique(
     services: AuthoringServices, admin: Actor
 ) -> None:

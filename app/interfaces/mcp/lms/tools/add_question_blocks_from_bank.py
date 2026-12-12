@@ -22,7 +22,14 @@ from pydantic import BaseModel, Field
 
 SCOPE = MODULES_WRITE
 # The roles of the HTTP route.
-AUTHOR_ROLES = (Role.TEACHER, Role.ADMIN, Role.LMS_ADMIN, Role.LMS_CREATOR, Role.SU)
+AUTHOR_ROLES = (
+    Role.TEACHER,
+    Role.ADMIN,
+    Role.LMS_ADMIN,
+    Role.LMS_CREATOR,
+    Role.LMS_PARTNER,
+    Role.SU,
+)
 
 
 class BankQuestion(BaseModel):

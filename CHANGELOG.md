@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-12
+
+### Added
+- Role `lms_partner`: an external course author who creates courses and works only on their own or shared ones.
+
+### Changed
+- `POST /v1/admin/users/{id}/roles` grants and revokes every role except `su`; `lms_admin` and `lms_creator` no longer need a teacher or admin role, and removing `admin` no longer removes `lms_admin`. The errors `id/lms-admin-needs-admin` and `id/course-creator-not-staff` are gone.
+
 ## [1.19.0] - 2026-12-11
 
 ### Added

@@ -17,7 +17,12 @@ AuthorDep = Annotated[
     Actor,
     Depends(
         require_roles(
-            Role.TEACHER, Role.ADMIN, Role.LMS_ADMIN, Role.LMS_CREATOR, Role.SU
+            Role.TEACHER,
+            Role.ADMIN,
+            Role.LMS_ADMIN,
+            Role.LMS_CREATOR,
+            Role.LMS_PARTNER,
+            Role.SU,
         )
     ),
 ]

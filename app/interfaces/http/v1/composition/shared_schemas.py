@@ -19,6 +19,8 @@ RoleName = Literal[
     "counselor",
     "mentor",
     "transcript_officer",
+    "lms_partner",
+    "activities_admin",
 ]
 
 

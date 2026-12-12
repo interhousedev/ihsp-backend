@@ -16,6 +16,7 @@ class Role(StrEnum):
     ADMIN = "admin"
     LMS_ADMIN = "lms_admin"
     LMS_CREATOR = "lms_creator"
+    LMS_PARTNER = "lms_partner"
     LIBRARIAN = "librarian"
     COUNSELOR = "counselor"
     MENTOR = "mentor"

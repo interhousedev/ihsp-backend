@@ -61,7 +61,7 @@ _ST = {Role.STUDENT}
 _TE = {Role.TEACHER}
 _AD = {Role.ADMIN}
 _LIBM = {Role.LIBRARIAN, Role.ADMIN}
-_LMSA = {Role.LMS_ADMIN, Role.LMS_CREATOR}
+_LMSA = {Role.LMS_ADMIN, Role.LMS_CREATOR, Role.LMS_PARTNER}
 _ADM = {Role.COUNSELOR, Role.MENTOR, Role.ADMIN}
 _ALL: set[Role] = set()
 
