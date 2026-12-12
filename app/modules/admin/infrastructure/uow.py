@@ -7,6 +7,9 @@ from app.modules.admin.infrastructure.repositories.delivery_reader import (
     SqlDeliveryReader,
 )
 from app.modules.admin.infrastructure.repositories.limit_store import SqlLimitStore
+from app.modules.admin.infrastructure.repositories.platform_settings_store import (
+    SqlPlatformSettingsWriter,
+)
 from app.modules.admin.infrastructure.repositories.telegram_bots import (
     SqlBotRepository,
 )
@@ -20,6 +23,7 @@ class SqlAdminUnitOfWork(SqlUnitOfWork):
     deliveries: SqlDeliveryReader
     limit_store: SqlLimitStore
     bots: SqlBotRepository
+    platform_settings: SqlPlatformSettingsWriter
 
     def _init_repos(self) -> None:
         """Create the repositories bound to this transaction's session."""
@@ -27,3 +31,4 @@ class SqlAdminUnitOfWork(SqlUnitOfWork):
         self.deliveries = SqlDeliveryReader(self.session)
         self.limit_store = SqlLimitStore(self.session)
         self.bots = SqlBotRepository(self.session)
+        self.platform_settings = SqlPlatformSettingsWriter(self.session)

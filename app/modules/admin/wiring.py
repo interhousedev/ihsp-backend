@@ -115,12 +115,14 @@ def build(
         ),
         resolve_audience=resolver,
         platform_settings=PlatformSettingsService(
-            SqlPlatformSettingsStore(deps.sessionmaker)
+            SqlPlatformSettingsStore(deps.sessionmaker), uow_factory
         ),
         lyceum_logo=LyceumLogoService(
-            SqlPlatformSettingsStore(deps.sessionmaker), storage
+            SqlPlatformSettingsStore(deps.sessionmaker), uow_factory, storage
         ),
-        embed_origins=EmbedOriginsService(SqlPlatformSettingsStore(deps.sessionmaker)),
+        embed_origins=EmbedOriginsService(
+            SqlPlatformSettingsStore(deps.sessionmaker), uow_factory
+        ),
         limit_admin=LimitAdmin(
             uow_factory=uow_factory,
             identity=identity,

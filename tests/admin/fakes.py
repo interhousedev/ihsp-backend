@@ -5,7 +5,7 @@ import copy
 from collections.abc import Collection
 from datetime import datetime
 from types import TracebackType
-from typing import Self
+from typing import Any, Self
 from uuid import UUID
 
 from app.modules.admin.domain.broadcast import Broadcast, BroadcastStatus
@@ -13,6 +13,29 @@ from app.modules.admin.domain.errors import BotNotFoundError, BroadcastNotFoundE
 from app.modules.admin.domain.telegram_bot import TelegramBot
 from app.modules.admin.ports.delivery_reader import DeliveryCounts
 from app.shared.notifications import AuditDraft, NotificationDraft
+
+
+class InMemoryPlatformSettings:
+    """Implements PlatformSettingsStore and PlatformSettingsWriter."""
+
+    def __init__(self) -> None:
+        """Start empty."""
+        self.rows: dict[str, Any] = {}
+        self.updated_by: UUID | None = None
+
+    async def read_all(self) -> dict[str, Any]:
+        """Return a copy of the rows."""
+        return dict(self.rows)
+
+    async def write(self, values: dict[str, Any], *, updated_by: UUID) -> None:
+        """Upsert the keys."""
+        self.rows.update(values)
+        self.updated_by = updated_by
+
+    async def delete(self, keys: list[str]) -> None:
+        """Drop the keys."""
+        for key in keys:
+            self.rows.pop(key, None)
 
 
 class InMemoryBroadcastRepository:
@@ -169,6 +192,7 @@ class AdminWorld:
         self.broadcasts = InMemoryBroadcastRepository()
         self.deliveries = FakeDeliveryReader()
         self.bots = InMemoryBotRepository()
+        self.settings = InMemoryPlatformSettings()
         self.outbox: list[NotificationDraft] = []
         self.audits: list[AuditDraft] = []
         self.batches: list[int] = []
@@ -197,6 +221,11 @@ class FakeAdminUnitOfWork:
     def bots(self) -> InMemoryBotRepository:
         """The shared bot registry."""
         return self._world.bots
+
+    @property
+    def platform_settings(self) -> InMemoryPlatformSettings:
+        """The shared settings rows."""
+        return self._world.settings
 
     @property
     def deliveries(self) -> FakeDeliveryReader:
