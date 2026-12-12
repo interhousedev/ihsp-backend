@@ -85,6 +85,40 @@ async def test_rejects_private_host_and_http() -> None:
         await m2.mirror("http://example.com/a.png")
 
 
+async def test_connects_to_validated_ip_not_a_rebound_one() -> None:
+    answers = iter([["93.184.216.34"], ["127.0.0.1"]])
+    seen: list[httpx.Request] = []
+
+    async def rebinding(_h: str) -> list[str]:
+        return next(answers)
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        return httpx.Response(200, content=PNG)
+
+    m, _ = _mirror(handler, rebinding)
+    await m.mirror("https://e.com/a.png")
+    assert [r.url.host for r in seen] == ["93.184.216.34"]
+    assert seen[0].headers["host"] == "e.com"
+    assert seen[0].extensions["sni_hostname"] == "e.com"
+
+
+async def test_redirect_target_is_revalidated_and_pinned() -> None:
+    async def resolve(host: str) -> list[str]:
+        return ["127.0.0.1"] if host == "evil.example" else ["93.184.216.34"]
+
+    seen: list[httpx.Request] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        return httpx.Response(302, headers={"location": "https://evil.example/x"})
+
+    m, stored = _mirror(handler, resolve)
+    with pytest.raises(MediaUnreachableError):
+        await m.mirror("https://e.com/a.png")
+    assert [r.url.host for r in seen] == ["93.184.216.34"] and not stored
+
+
 async def test_follows_redirect_and_mirror_media_helper() -> None:
     def handler(req: httpx.Request) -> httpx.Response:
         if req.url.path == "/old.png":

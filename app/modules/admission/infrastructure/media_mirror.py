@@ -194,22 +194,49 @@ class HttpS3MediaMirror:
     async def _fetch(self, client: httpx.AsyncClient, url: str, attempt: int) -> bytes:
         current = url
         for _ in range(MAX_REDIRECTS + 1):
-            await self._check_host(current)
-            async with client.stream("GET", current) as response:
+            address = await self._check_host(current)
+            response = await self._send(client, current, address)
+            try:
                 if response.is_redirect:
                     current = urljoin(current, response.headers["location"])
                     continue
                 if response.status_code in (429, 503):
                     raise _Throttled(_retry_wait(response, attempt))
                 return await self._read(response)
+            finally:
+                await response.aclose()
         raise ValueError("too many redirects")
 
-    async def _check_host(self, url: str) -> None:
+    async def _check_host(self, url: str) -> str:
+        """Return the validated address to connect to."""
         parts = urlsplit(url)
         if parts.scheme != "https" or not parts.hostname:
             raise ValueError("not https")
-        if not _public(await self._resolve(parts.hostname)):
+        addresses = await self._resolve(parts.hostname)
+        if not _public(addresses):
             raise ValueError("not a public host")
+        return addresses[0]
+
+    @staticmethod
+    async def _send(
+        client: httpx.AsyncClient, url: str, address: str
+    ) -> httpx.Response:
+        """Open the request on the validated address (DNS-rebinding defence).
+
+        The Host header and the TLS server name keep the original host.
+        """
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+        ip_host = f"[{address}]" if ":" in address else address
+        netloc = f"{ip_host}:{parts.port}" if parts.port else ip_host
+        authority = f"{host}:{parts.port}" if parts.port else host
+        request = client.build_request(
+            "GET",
+            parts._replace(netloc=netloc).geturl(),
+            headers={"Host": authority},
+            extensions={"sni_hostname": host},
+        )
+        return await client.send(request, stream=True)
 
     @staticmethod
     async def _read(response: httpx.Response) -> bytes:
