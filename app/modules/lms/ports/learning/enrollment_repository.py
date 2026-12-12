@@ -13,6 +13,10 @@ class EnrollmentRepository(Protocol):
         """Return the enrollment of a user in a course."""
         ...
 
+    async def get_for_update(self, course_id: UUID, user_id: UUID) -> Enrollment | None:
+        """Return the enrollment, locking its row until the transaction ends."""
+        ...
+
     async def add(self, *, course_id: UUID, user_id: UUID, via: str) -> Enrollment:
         """Enroll the user; if they are enrolled already, return the existing row."""
         ...

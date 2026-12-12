@@ -82,7 +82,7 @@ async def refresh_user_progress(
     """Recompute the progress of a user in a course after a step changed state."""
     if course.live_version_id is None:
         return
-    enrollment = await uow.enrollments.get(course.id, user_id)
+    enrollment = await uow.enrollments.get_for_update(course.id, user_id)
     version = await uow.versions.get(course.live_version_id)
     if enrollment is not None and version is not None:
         await refresh_progress(uow, gate, enrollment, version, now)

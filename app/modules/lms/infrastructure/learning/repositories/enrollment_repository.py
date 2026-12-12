@@ -6,7 +6,7 @@ from app.modules.lms.domain.learning.entities import Enrollment
 from app.modules.lms.infrastructure.orm.enrollment import Enrollment as EnrollmentRow
 from app.shared.ids import new_id
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,6 +43,18 @@ class SqlEnrollmentRepository:
         )
         return _to_entity(row) if row else None
 
+    async def get_for_update(self, course_id: UUID, user_id: UUID) -> Enrollment | None:
+        """Return the enrollment, locking its row until the transaction ends."""
+        row = await self.session.scalar(
+            select(EnrollmentRow)
+            .where(
+                EnrollmentRow.course_id == course_id, EnrollmentRow.user_id == user_id
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return _to_entity(row) if row else None
+
     async def add(self, *, course_id: UUID, user_id: UUID, via: str) -> Enrollment:
         """Enroll the user; a repeated call returns the existing enrollment."""
         await self.session.execute(
@@ -62,12 +74,14 @@ class SqlEnrollmentRepository:
         return _to_entity(row)
 
     async def save(self, enrollment: Enrollment) -> None:
-        """Store progress, completion and the last seen version."""
+        """Store progress and the last seen version; completion is never cleared."""
         await self.session.execute(
             update(EnrollmentRow)
             .where(EnrollmentRow.id == enrollment.id)
             .values(
-                completed_at=enrollment.completed_at,
+                completed_at=func.coalesce(
+                    EnrollmentRow.completed_at, enrollment.completed_at
+                ),
                 progress_pct=enrollment.progress_pct,
                 progress_version_id=enrollment.progress_version_id,
                 last_seen_version_id=enrollment.last_seen_version_id,

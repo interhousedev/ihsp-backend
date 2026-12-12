@@ -15,6 +15,10 @@ class StepStateRepository(Protocol):
         """Return the state of a step for a user."""
         ...
 
+    async def get_for_update(self, user_id: UUID, step_id: UUID) -> StepState | None:
+        """Return the state of a step, locking its row until the transaction ends."""
+        ...
+
     async def completed_step_ids(
         self, user_id: UUID, step_ids: Sequence[UUID]
     ) -> set[UUID]:

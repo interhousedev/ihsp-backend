@@ -5,6 +5,9 @@ from app.modules.lms.domain.learning.errors import (
     NotEnrolledError,
     StepNotFoundError,
 )
+from app.modules.lms.infrastructure.learning.repositories.enrollment_repository import (
+    SqlEnrollmentRepository,
+)
 from app.modules.lms.infrastructure.orm.enrollment import Enrollment
 from app.modules.lms.wiring_learning import LearningServices
 from app.shared.actor import Actor
@@ -268,3 +271,26 @@ async def test_a_new_revision_is_what_students_read_after_publishing(
     assert (old.title, new.title) == ("Old", "New")
     assert new.revision_id != old.revision_id
     assert new.blocks[0].html == "Fresh."  # type: ignore[union-attr]
+
+
+async def test_a_stale_enrollment_save_keeps_completed_at(
+    maker: async_sessionmaker[AsyncSession],
+    learning: LearningServices,
+    student: Actor,
+) -> None:
+    course = await seed_course(maker, steps=[("s1", content("One", text_block()))])
+    await enroll(learning, student, course.id)
+    await learning.mark_step_viewed.execute(student, course.step("s1").step_id)
+    async with maker() as session:
+        repo = SqlEnrollmentRepository(session)
+        stale = await repo.get(course.id, student.user_id)
+        assert stale is not None and stale.completed_at is not None
+        completed_at = stale.completed_at
+        stale.completed_at = None
+        await repo.save(stale)
+        await session.commit()
+    async with maker() as session:
+        row = await session.scalar(
+            select(Enrollment).where(Enrollment.user_id == student.user_id)
+        )
+    assert row is not None and row.completed_at == completed_at

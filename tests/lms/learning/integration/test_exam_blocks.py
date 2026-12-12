@@ -163,3 +163,30 @@ async def test_staff_preview_sitting_is_unscored(
     assert not view.completed and view.points_earned == 0
     real = await learning.exam_get.execute(student, step_id, "sat")
     assert real.status == "not_started"
+
+
+async def test_answer_saves_accumulate_and_a_save_after_submit_is_refused(
+    maker: async_sessionmaker[AsyncSession],
+    learning: LearningServices,
+    student: Actor,
+) -> None:
+    course = await seed_course(maker, steps=[("s", content("SAT", _exam()))])
+    step_id = course.step("s").step_id
+    await learning.enroll_in_course.execute(student, course.id)
+    await learning.exam_start.execute(student, step_id, "sat")
+
+    await learning.exam_answers.execute(
+        student, step_id, "sat", "m1", {"q1": {"option_ids": ["a"]}}
+    )
+    await learning.exam_answers.execute(
+        student, step_id, "sat", "m1", {"q2": {"option_ids": ["b"]}}
+    )
+    view = await learning.exam_get.execute(student, step_id, "sat")
+    assert view.current is not None
+    assert set(view.current.answers) == {"q1", "q2"}
+
+    await learning.exam_submit.execute(student, step_id, "sat", "m1")
+    with pytest.raises(ExamModuleClosedError):
+        await learning.exam_answers.execute(
+            student, step_id, "sat", "m1", {"q1": {"option_ids": ["b"]}}
+        )

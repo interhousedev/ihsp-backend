@@ -43,6 +43,16 @@ class SqlStepStateRepository:
         )
         return _to_entity(row) if row else None
 
+    async def get_for_update(self, user_id: UUID, step_id: UUID) -> StepState | None:
+        """Return the state of a step, locking its row until the transaction ends."""
+        row = await self.session.scalar(
+            select(StepStateRow)
+            .where(StepStateRow.user_id == user_id, StepStateRow.step_id == step_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return _to_entity(row) if row else None
+
     async def cards_by_step(
         self, user_id: UUID, step_ids: Sequence[UUID]
     ) -> dict[UUID, dict[str, Any]]:

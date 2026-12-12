@@ -118,7 +118,8 @@ class ExamUseCase:
                 if not (await staff_access(uow, actor, context.course.id)).is_staff:
                     raise
                 preview = True
-            state = await uow.states.get(actor.user_id, step_id)
+            # Lock the learner's step row so concurrent saves/submits run in turn.
+            state = await uow.states.get_for_update(actor.user_id, step_id)
             cards = state.cards if state else {}
             prefix = "preview-" if preview else ""
             raw = cards.get(prefix + session_key(block_id))
