@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- Changing the platform settings, the LMS embed origins or the lyceum logo now writes an audit event (changed keys with old and new values, added and removed origins, logo hash) in the same transaction as the change.
+- Administration cannot take over privileged accounts: only a superuser may reset, set the password of, edit, block or change the roles of an administrator or superuser; a recovery email change ends the user's sessions and the last active administrator keeps the role.
+- Admission items: the optimistic lock is checked in the `UPDATE` itself, item mutations are serialized per student so concurrent requests cannot exceed the caps, and the item list loads the latest reviews in one query.
+- Exam answer saves and submits for one learner are serialized by a row lock, and a stale enrollment save can no longer clear `completed_at` or lower progress.
+- Admission media mirroring connects to the validated IP address (and revalidates each redirect), closing a DNS-rebinding gap in the SSRF check.
+- `GET /v1/lms/courses/{course_id}/steps/{step_id}` and the video, captions, H5P, HTML widget, widget result and hidden tests routes under `/courses/{course_id}` accept the course slug as well as its id; a slug used to answer 422.
+
 ## [1.20.0] - 2026-12-12
 
 ### Added
