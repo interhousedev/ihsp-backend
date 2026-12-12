@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.20.1] - 2026-12-12
+
 ### Fixed
 - Changing the platform settings, the LMS embed origins or the lyceum logo now writes an audit event (changed keys with old and new values, added and removed origins, logo hash) in the same transaction as the change.
 - Administration cannot take over privileged accounts: only a superuser may reset, set the password of, edit, block or change the roles of an administrator or superuser; a recovery email change ends the user's sessions and the last active administrator keeps the role.
