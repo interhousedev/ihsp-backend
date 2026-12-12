@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 from uuid import UUID
 
 from app.modules.identity.application.audit_drafts import make_audit
@@ -13,11 +14,16 @@ from app.modules.identity.domain.audit_event import (
     ROLE_GRANTED,
     ROLE_REVOKED,
 )
-from app.modules.identity.domain.errors import SelfActionForbiddenError
+from app.modules.identity.domain.errors import (
+    LastAdminError,
+    PrivilegedTargetForbiddenError,
+    SelfActionForbiddenError,
+)
 from app.modules.identity.domain.user import User
 from app.modules.identity.ports.unit_of_work import UowFactory
 from app.shared.actor import Actor, Role
 from app.shared.base_error import ValidationFailedError
+from app.shared.contracts.identity import UserStatus
 from app.shared.notifications import AuditDraft
 
 MANAGED_ROLES = frozenset(role for role in Role if role is not Role.SU)
@@ -46,6 +52,7 @@ class ChangeRoles:
         self._validate(actor, user_id, grant, revoke)
         async with self.uow_factory() as uow:
             user = await require_user(uow, user_id)
+            await self._guard_privileged(uow, actor, user, revoke)
             granted = [role for role in dict.fromkeys(grant) if user.grant(role)]
             revoked = [role for role in dict.fromkeys(revoke) if user.revoke(role)]
             if not granted and not revoked:
@@ -61,6 +68,22 @@ class ChangeRoles:
                 uow.audit(self._event(ROLE_REVOKED, role, user_id, actor, ctx))
             await uow.commit()
         return user
+
+    @staticmethod
+    async def _guard_privileged(
+        uow: Any, actor: Actor, user: User, revoke: Sequence[Role]
+    ) -> None:
+        """Refuse SU targets and ADMIN revocation unless the actor is SU."""
+        if actor.has(Role.SU):
+            if Role.ADMIN in revoke and user.is_admin:
+                others = await uow.users.list_with_roles([Role.ADMIN])
+                if not any(
+                    u.id != user.id and u.status == UserStatus.ACTIVE for u in others
+                ):
+                    raise LastAdminError()
+            return
+        if Role.SU in user.roles or (Role.ADMIN in revoke and user.is_admin):
+            raise PrivilegedTargetForbiddenError()
 
     @staticmethod
     def _validate(

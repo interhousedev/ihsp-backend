@@ -5,13 +5,17 @@ from uuid import UUID
 
 from app.modules.identity.application.audit_drafts import make_audit
 from app.modules.identity.application.load_user import require_user
+from app.modules.identity.application.privileged_target import guard_privileged_target
 from app.modules.identity.application.request_context import RequestContext
 from app.modules.identity.application.revoke_access import AccessRevoker
 from app.modules.identity.domain.audit_event import USER_BLOCKED
-from app.modules.identity.domain.errors import SelfActionForbiddenError
+from app.modules.identity.domain.errors import (
+    PrivilegedTargetForbiddenError,
+    SelfActionForbiddenError,
+)
 from app.modules.identity.domain.user import User
 from app.modules.identity.ports.unit_of_work import UowFactory
-from app.shared.actor import Actor
+from app.shared.actor import Actor, Role
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +33,9 @@ class BlockUser:
             raise SelfActionForbiddenError()
         async with self.uow_factory() as uow:
             user = await require_user(uow, user_id)
+            guard_privileged_target(actor, user)
+            if Role.SU in user.roles:
+                raise PrivilegedTargetForbiddenError()
             user.block()
             await self.revoker.revoke_in(uow, user, keep_telegram=True)
             uow.audit(

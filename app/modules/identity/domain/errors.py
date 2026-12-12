@@ -98,6 +98,20 @@ class AdminTargetResetForbiddenError(ForbiddenError):
     message_key = "id-admin-target-reset-forbidden"
 
 
+class PrivilegedTargetForbiddenError(ForbiddenError):
+    """Only a superuser may act on an Administration or superuser account."""
+
+    code = "id/privileged-target-forbidden"
+    message_key = "id-privileged-target-forbidden"
+
+
+class LastAdminError(ConflictError):
+    """The last active Administration account keeps its role."""
+
+    code = "id/last-admin"
+    message_key = "id-last-admin"
+
+
 class AdminServerForbiddenError(ForbiddenError):
     """Dynamically registered, unverified clients may not use the admin server."""
 

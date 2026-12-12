@@ -6,6 +6,7 @@ from uuid import UUID
 from app.modules.identity.application.activation_links import ActivationLinks
 from app.modules.identity.application.audit_drafts import make_audit
 from app.modules.identity.application.load_user import require_user
+from app.modules.identity.application.privileged_target import guard_privileged_target
 from app.modules.identity.application.request_context import RequestContext
 from app.modules.identity.domain.audit_event import PASSWORD_RESET_BY_ADMIN
 from app.modules.identity.domain.errors import (
@@ -44,6 +45,7 @@ class AdminResetPassword:
         """
         async with self.uow_factory() as uow:
             user = await require_user(uow, user_id)
+            guard_privileged_target(actor, user)
             if user.is_admin and user.id == actor.user_id:
                 raise AdminResetForbiddenError()
             if refuse_admin_target and user.is_admin:

@@ -7,6 +7,7 @@ from uuid import UUID
 from app.modules.identity.application.activation_links import ActivationLinks
 from app.modules.identity.application.audit_drafts import make_audit
 from app.modules.identity.application.load_user import require_user
+from app.modules.identity.application.privileged_target import guard_privileged_target
 from app.modules.identity.application.request_context import RequestContext
 from app.modules.identity.application.revoke_access import AccessRevoker
 from app.modules.identity.domain.audit_event import EMAIL_CHANGED, USER_UPDATED
@@ -33,8 +34,8 @@ class UpdateUser:
 
     A changed name or login is locked (``name_locked`` / ``login_locked``): the
     EMIS sync then keeps the manual value. A changed login revokes the user's
-    sessions, as a password change does, except the admin's own session when the
-    admin edits the own account.
+    sessions, as a password change does, and so does a changed recovery
+    email, except the admin's own session when the admin edits the own account.
     """
 
     uow_factory: UowFactory
@@ -63,6 +64,7 @@ class UpdateUser:
         resend_url: str | None = None
         async with self.uow_factory() as uow:
             user = await require_user(uow, user_id)
+            guard_privileged_target(actor, user)
             changes = _apply_names(user, last_name, first_name, middle_name)
             if changes:
                 user.name_locked = True
@@ -71,6 +73,11 @@ class UpdateUser:
             old_email = user.recovery_email
             if email is not None and email.strip().lower() != user.recovery_email:
                 resend_url = await self._change_email(uow, user, email.strip().lower())
+                await self.revoker.revoke_sessions_in(
+                    uow,
+                    user.id,
+                    except_id=actor.session_id if actor.user_id == user.id else None,
+                )
                 changes["email"] = {"old": old_email, "new": user.recovery_email}
             if changes:
                 await uow.users.save(user)

@@ -9,8 +9,10 @@ from app.modules.identity.domain.errors import (
     EmailLockedError,
     EmailTakenError,
     InvalidStatusError,
+    LastAdminError,
     OtpInvalidError,
     PasswordPolicyError,
+    PrivilegedTargetForbiddenError,
     SelfActionForbiddenError,
 )
 from app.shared.actor import Actor, Role
@@ -33,6 +35,13 @@ async def admin_of(world: World) -> Actor:
         recovery_email="root@example.org",
     )
     return Actor(user_id=admin.id, roles=frozenset({Role.ADMIN}))
+
+
+async def su_of(world: World) -> Actor:
+    """A superuser actor plus one other active administrator."""
+    await admin_of(world)
+    su = await world.add_user(roles={Role.SU}, login="root.su")
+    return Actor(user_id=su.id, roles=frozenset({Role.SU}))
 
 
 def token_of(url: str) -> str:
@@ -491,7 +500,7 @@ async def test_lms_admin_is_granted_to_any_user(
 
 async def test_removing_admin_keeps_lms_admin_of_a_teacher(auth_world: World) -> None:
     """A teacher keeps `lms_admin` when `admin` goes; only `admin` is audited."""
-    admin = await admin_of(auth_world)
+    admin = await su_of(auth_world)
     user = await auth_world.add_user(
         roles={Role.TEACHER, Role.ADMIN, Role.LMS_ADMIN}, login="t.both"
     )
@@ -509,7 +518,7 @@ async def test_removing_admin_does_not_remove_lms_admin(
     auth_world: World,
 ) -> None:
     """`lms_admin` is independent of `admin`; only `admin` is audited."""
-    admin = await admin_of(auth_world)
+    admin = await su_of(auth_world)
     user = await auth_world.add_user(roles={Role.ADMIN, Role.LMS_ADMIN}, login="a.both")
 
     await auth_world.auth.change_roles.execute(
@@ -539,7 +548,7 @@ async def test_an_admin_can_remove_lms_admin_from_a_teacher(
 
 async def test_revoking_lms_admin_alone_keeps_admin(auth_world: World) -> None:
     """ADM-5: the dependency only goes one way."""
-    admin = await admin_of(auth_world)
+    admin = await su_of(auth_world)
     user = await auth_world.add_user(
         roles={Role.ADMIN, Role.LMS_ADMIN}, login="a.keeps"
     )
@@ -902,3 +911,134 @@ async def test_oauth_clients_list_hides_our_own_and_can_be_verified(
         await auth_world.auth.verify_oauth_client.execute(
             admin, "missing", verified=True, ctx=CTX
         )
+
+
+# - - - Privileged targets - - -
+
+
+async def _admin_target(world: World) -> object:
+    """An Administration user other than the acting one."""
+    return await world.add_user(
+        roles={Role.ADMIN}, login="victim.admin", recovery_email="v@example.org"
+    )
+
+
+async def test_admin_cannot_reset_or_set_password_of_an_admin(
+    auth_world: World,
+) -> None:
+    """An admin must not take over another administrator through a reset."""
+    admin = await admin_of(auth_world)
+    victim = await _admin_target(auth_world)
+
+    with pytest.raises(PrivilegedTargetForbiddenError):
+        await auth_world.auth.admin_reset_password.execute(admin, victim.id, CTX)
+    with pytest.raises(PrivilegedTargetForbiddenError):
+        await auth_world.auth.admin_set_password.execute(
+            admin, victim.id, "Str0ng-Passw0rd!x", require_change=False, ctx=CTX
+        )
+
+
+async def test_su_can_reset_and_set_password_of_an_admin(auth_world: World) -> None:
+    """A superuser may act on an administrator."""
+    su = await su_of(auth_world)
+    victim = await _admin_target(auth_world)
+
+    url = await auth_world.auth.admin_reset_password.execute(su, victim.id, CTX)
+    await auth_world.auth.admin_set_password.execute(
+        su, victim.id, "Str0ng-Passw0rd!x", require_change=False, ctx=CTX
+    )
+
+    assert url
+
+
+async def test_admin_cannot_edit_an_admin_but_su_can_and_sessions_end(
+    auth_world: World,
+) -> None:
+    """The recovery email of an admin is a takeover path; a change ends sessions."""
+    admin = await admin_of(auth_world)
+    su = await su_of(auth_world)
+    victim = await _admin_target(auth_world)
+    session = auth_world.add_session(victim)
+    args = {"last_name": None, "first_name": None, "middle_name": None, "ctx": CTX}
+
+    with pytest.raises(PrivilegedTargetForbiddenError):
+        await auth_world.auth.update_user.execute(
+            admin, victim.id, email="evil@example.org", **args
+        )
+    await auth_world.auth.update_user.execute(
+        su, victim.id, email="new@example.org", **args
+    )
+
+    assert auth_world.user(victim.id).recovery_email == "new@example.org"
+    assert auth_world.store.sessions[session.id].revoked_at is not None
+
+
+async def test_email_change_of_a_student_revokes_sessions(auth_world: World) -> None:
+    """Any recovery email change ends the user's sessions."""
+    admin = await admin_of(auth_world)
+    student = await auth_world.add_user(recovery_email="s@example.org")
+    session = auth_world.add_session(student)
+
+    await auth_world.auth.update_user.execute(
+        admin,
+        student.id,
+        last_name=None,
+        first_name=None,
+        middle_name=None,
+        email="s2@example.org",
+        ctx=CTX,
+    )
+
+    assert auth_world.store.sessions[session.id].revoked_at is not None
+
+
+async def test_admin_cannot_change_roles_of_an_admin_or_su(
+    auth_world: World,
+) -> None:
+    """SU targets and ADMIN revocation need a superuser; grants to admins do not."""
+    admin = await admin_of(auth_world)
+    victim = await _admin_target(auth_world)
+    su_user = await auth_world.add_user(roles={Role.SU}, login="other.su")
+
+    with pytest.raises(PrivilegedTargetForbiddenError):
+        await auth_world.auth.change_roles.execute(
+            admin, su_user.id, grant=[Role.TEACHER], revoke=[], ctx=CTX
+        )
+    changed = await auth_world.auth.change_roles.execute(
+        admin, victim.id, grant=[Role.TEACHER], revoke=[], ctx=CTX
+    )
+    assert Role.TEACHER in changed.roles
+    with pytest.raises(PrivilegedTargetForbiddenError):
+        await auth_world.auth.change_roles.execute(
+            admin, victim.id, grant=[], revoke=[Role.ADMIN], ctx=CTX
+        )
+
+
+async def test_the_last_active_admin_keeps_the_role(auth_world: World) -> None:
+    """Even a superuser cannot remove the only active administrator."""
+    su_user = await auth_world.add_user(roles={Role.SU}, login="only.su")
+    su = Actor(user_id=su_user.id, roles=frozenset({Role.SU}))
+    only = await _admin_target(auth_world)
+
+    with pytest.raises(LastAdminError):
+        await auth_world.auth.change_roles.execute(
+            su, only.id, grant=[], revoke=[Role.ADMIN], ctx=CTX
+        )
+
+
+async def test_admin_cannot_block_an_admin_or_su_but_su_can_block_an_admin(
+    auth_world: World,
+) -> None:
+    """Blocking an administrator needs a superuser; nobody blocks a superuser."""
+    admin = await admin_of(auth_world)
+    su = await su_of(auth_world)
+    victim = await _admin_target(auth_world)
+    other_su = await auth_world.add_user(roles={Role.SU}, login="third.su")
+
+    with pytest.raises(PrivilegedTargetForbiddenError):
+        await auth_world.auth.block_user.execute(admin, victim.id, "x", CTX)
+    with pytest.raises(PrivilegedTargetForbiddenError):
+        await auth_world.auth.block_user.execute(su, other_su.id, "x", CTX)
+    await auth_world.auth.block_user.execute(su, victim.id, "x", CTX)
+
+    assert auth_world.user(victim.id).status == UserStatus.BLOCKED

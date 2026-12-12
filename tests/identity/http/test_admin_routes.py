@@ -134,7 +134,7 @@ async def test_reset_password_and_otp_routes(api: Api) -> None:
     """ADM-5: {activation_url} and 204."""
     await api.admin()
     other = await api.world.add_user(
-        roles={Role.ADMIN},
+        roles={Role.TEACHER},
         otp_enabled=True,
         login="o.a",
         recovery_email="oa@example.org",
@@ -392,7 +392,7 @@ async def test_reset_password_link_refuses_an_administrator_target(api: Api) -> 
     response = await api.client.post(f"/v1/admin/users/{other.id}/reset-password-link")
 
     assert response.status_code == 403
-    assert response.json()["type"] == "id/admin-target-reset-forbidden"
+    assert response.json()["type"] == "id/privileged-target-forbidden"
 
 
 async def test_patch_user_edits_login_and_rejects_a_taken_one(api: Api) -> None:

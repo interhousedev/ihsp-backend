@@ -21,6 +21,8 @@
   "id-otp-no-channel": "There is no channel to send a code to. Link Telegram or confirm your email.",
   "id-otp-delivery-failed": "Could not send the code. Try again in a minute.",
   "id-self-action-forbidden": "You cannot do this to your own account.",
+  "id-privileged-target-forbidden": "Only a superuser can do this to an administrator account.",
+  "id-last-admin": "The last active administrator cannot lose the role.",
   "id-invalid-status": "The account status does not allow this action.",
   "id-login-ticket-invalid": "The sign-in link has expired. Sign in with your login and password.",
   "id-activation-invalid": "This link has expired or was already used. Ask Administration for a new one.",

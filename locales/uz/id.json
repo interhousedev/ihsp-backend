@@ -21,6 +21,8 @@
   "id-otp-no-channel": "Kod yuboradigan kanal yo'q. Telegramni ulang yoki pochtani tasdiqlang.",
   "id-otp-delivery-failed": "Kodni yuborib bo'lmadi. Bir daqiqadan keyin qayta urinib ko'ring.",
   "id-self-action-forbidden": "Buni o'z hisobingiz bilan qilib bo'lmaydi.",
+  "id-privileged-target-forbidden": "Buni administrator hisobi bilan faqat superuser qila oladi.",
+  "id-last-admin": "Oxirgi faol administratordan rolni olib bo'lmaydi.",
   "id-invalid-status": "Hisob holati bu amalga ruxsat bermaydi.",
   "id-login-ticket-invalid": "Kirish havolasi eskirgan. Login va parolingiz bilan kiring.",
   "id-activation-invalid": "Havola eskirgan yoki allaqachon ishlatilgan. Ma'muriyatdan yangisini so'rang.",

@@ -6,6 +6,7 @@ from uuid import UUID
 from app.modules.identity.application.audit_drafts import make_audit
 from app.modules.identity.application.factor_support import enable_password_login
 from app.modules.identity.application.load_user import require_user
+from app.modules.identity.application.privileged_target import guard_privileged_target
 from app.modules.identity.application.request_context import RequestContext
 from app.modules.identity.application.revoke_access import AccessRevoker
 from app.modules.identity.domain.audit_event import (
@@ -51,6 +52,7 @@ class AdminSetPassword:
             raise PasswordPolicyError(params={"errors": errors})
         async with self.uow_factory() as uow:
             user = await require_user(uow, user_id)
+            guard_privileged_target(actor, user)
             if user.id == actor.user_id:
                 raise AdminResetForbiddenError()
             user.password_hash = await self.hasher.hash(password)
